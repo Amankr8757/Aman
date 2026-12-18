@@ -21,10 +21,32 @@ button{padding:8px 12px;border:1px solid rgba(255,255,255,0.3);border-radius:999
 button:active{transform:scale(0.95);background:rgba(255,150,190,0.35)}
 
 /* Toast & Chat */
-#toast{position:fixed;left:50%;top:calc(74px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:8px 16px;border-radius:16px;background:rgba(0,0,0,0.68);border:1px solid rgba(255,180,210,0.35);font-size:14px;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none;max-width:84vw;z-index:15}
+#toast{position:fixed;left:50%;top:calc(74px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:8px 16px;border-radius:16px;background:rgba(0,0,0,0.75);border:1px solid rgba(255,180,210,0.4);font-size:14px;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none;max-width:84vw;z-index:25}
 .chatbar{position:fixed;right:12px;bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;z-index:10;align-items:center}
 .chatbar input{width:130px;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.55);color:#fff;font:inherit;outline:none;touch-action:auto;user-select:text;-webkit-user-select:text}
 .chatbar input::placeholder{color:rgba(255,255,255,0.55)}
+
+/* Invite Modal */
+#inviteModal{
+  position:fixed;inset:0;background:rgba(0,0,0,0.65);display:none;
+  align-items:center;justify-content:center;z-index:30;padding:16px
+}
+#inviteModal.open{display:flex}
+.card{
+  background:#171a2e;border:1px solid rgba(255,255,255,0.22);border-radius:20px;
+  padding:20px;width:100%;max-width:340px;text-align:center;box-shadow:0 12px 36px rgba(0,0,0,0.5)
+}
+.card h3{margin:0 0 8px;font-size:18px;color:#ffc2d4}
+.card p{margin:0 0 12px;font-size:12px;opacity:0.8;line-height:1.4}
+.linkBox{
+  width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;
+  border:1px solid rgba(255,255,255,0.25);background:#0c0f1d;color:#fff;
+  font-size:12px;margin-bottom:12px;outline:none;text-align:center;
+  touch-action:auto;user-select:text;-webkit-user-select:text
+}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.btnPink{background:#e05383;border-color:#ff85a2}
+.btnGreen{background:#16a34a;border-color:#4ade80}
 
 /* Fixed Mobile Joystick */
 #joy{
@@ -62,6 +84,20 @@ button:active{transform:scale(0.95);background:rgba(255,150,190,0.35)}
 </div>
 
 <div id="toast"></div>
+
+<!-- Invite Popup -->
+<div id="inviteModal">
+  <div class="card">
+    <h3>Invite Your Partner ❤️</h3>
+    <p id="inviteState">Room create ho raha hai...</p>
+    <input id="inviteUrl" class="linkBox" readonly value="Generating link...">
+    <div class="row">
+      <button id="bCopy" class="btnPink">📋 Copy Link</button>
+      <button id="bWA" class="btnGreen">💬 WhatsApp</button>
+      <button id="bClose">Close</button>
+    </div>
+  </div>
+</div>
 
 <div class="chatbar">
   <input id="msgIn" type="text" placeholder="Say something..." maxlength="60">
@@ -101,7 +137,7 @@ const groundH = (x, z) => {
   const lake = Math.hypot(x - 14, z + 10);
   if (lake < 9.5) return -0.85;
   let h = 0.25 * Math.sin(x * 0.14) * Math.cos(z * 0.12);
-  if (d < 5.5) h *= Math.max(0, (d - 2.5) / 3); // flat around campfire
+  if (d < 5.5) h *= Math.max(0, (d - 2.5) / 3);
   if (d > 26) h += (d - 26) * 0.18;
   return h;
 };
@@ -155,7 +191,7 @@ flame2.position.y = 0.35;
 fireGroup.add(flame1, flame2);
 scene.add(fireGroup);
 
-// Sitting Logs (2 cozy benches)
+// Sitting Logs
 const seats = [
   { x: 0, z: 2.3, yaw: Math.PI },
   { x: 2.3, z: 0, yaw: -Math.PI / 2 }
@@ -170,7 +206,7 @@ for (const s of seats) {
   scene.add(bench);
 }
 
-// --- Trees & Glowing Flowers ---
+// --- Trees ---
 const trunkMat = new T.MeshLambertMaterial({ color: 0x3b2a22 });
 const leafColors = [0x1f4f3c, 0x2a5c44, 0xff9eb8];
 for (let i = 0; i < 22; i++) {
@@ -231,13 +267,22 @@ function spawnLantern(x, z, broadcast = false) {
   if (broadcast && conn && conn.open) conn.send({ type: "lantern", x, z });
 }
 
-// --- Partner Avatar (Player 2) ---
+// --- Partner Avatar (FIXED: no CapsuleGeometry bug) ---
 const partner = new T.Group();
-const pBody = new T.Mesh(new T.CapsuleGeometry ? new T.CylinderGeometry(0.26, 0.34, 0.9, 8) : new T.CylinderGeometry(0.26, 0.34, 0.9, 8), new T.MeshLambertMaterial({ color: 0xff85a2, emissive: 0x3a0f1f }));
+const pBody = new T.Mesh(
+  new T.CylinderGeometry(0.26, 0.34, 0.9, 8),
+  new T.MeshLambertMaterial({ color: 0xff85a2, emissive: 0x3a0f1f })
+);
 pBody.position.y = 0.7;
-const pHead = new T.Mesh(new T.SphereGeometry(0.28, 12, 12), new T.MeshLambertMaterial({ color: 0xffe4d6 }));
+const pHead = new T.Mesh(
+  new T.SphereGeometry(0.28, 12, 12),
+  new T.MeshLambertMaterial({ color: 0xffe4d6 })
+);
 pHead.position.y = 1.42;
-const pHalo = new T.Mesh(new T.TorusGeometry(0.22, 0.03, 6, 16), new T.MeshBasicMaterial({ color: 0xffd166 }));
+const pHalo = new T.Mesh(
+  new T.TorusGeometry(0.22, 0.03, 6, 16),
+  new T.MeshBasicMaterial({ color: 0xffd166 })
+);
 pHalo.rotation.x = Math.PI / 2;
 pHalo.position.y = 1.82;
 partner.add(pBody, pHead, pHalo);
@@ -270,8 +315,8 @@ function spawnBubble(txt, x, y, z) {
   bubbles.push({ sp, t: 0 });
 }
 
-// --- Time Modes (0: Night, 1: Sunset) ---
-let timeMode = 0; // 0 = Night, 1 = Sunset
+// --- Time Modes ---
+let timeMode = 0;
 const applyTimeMode = (m, broadcast = false) => {
   timeMode = m;
   const btn = document.getElementById("bTime");
@@ -295,10 +340,34 @@ const applyTimeMode = (m, broadcast = false) => {
 const player = { x: 0, z: 4.5, yaw: 0, pitch: -0.06, bob: 0, sitting: false };
 let pTarget = { x: 0, z: 4.5, yaw: 0 };
 
-// --- PeerJS 2-Player Multiplayer ---
+// --- PeerJS 2-Player Multiplayer + Invite Modal ---
 let peer = null, conn = null, roomId = null;
 const dotEl = document.getElementById("dot"), statusEl = document.getElementById("status");
+const modal = document.getElementById("inviteModal");
+const inviteUrlEl = document.getElementById("inviteUrl");
+const inviteStateEl = document.getElementById("inviteState");
 const params = new URLSearchParams(location.search);
+
+function getShareUrl(id) {
+  return location.origin + location.pathname + "?room=" + id;
+}
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(() => showToast("Link copied! ✅")).catch(() => fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+function fallbackCopy(text) {
+  inviteUrlEl.select();
+  inviteUrlEl.setSelectionRange(0, 99999);
+  try {
+    document.execCommand("copy");
+    showToast("Link copied! ✅");
+  } catch (e) {
+    showToast("Link select karke manually copy kar lo");
+  }
+}
 
 function setConnected(ok, text) {
   dotEl.classList.toggle("on", ok);
@@ -309,6 +378,7 @@ function setupConn(c) {
   conn = c;
   conn.on("open", () => {
     setConnected(true, "Partner joined ❤️");
+    modal.classList.remove("open");
     showToast("Connected! Ab dono saath ghoom sakte ho ✨");
   });
   conn.on("data", d => {
@@ -324,36 +394,61 @@ function setupConn(c) {
 }
 
 function initPeer(joinId) {
+  if (typeof Peer === "undefined") {
+    inviteStateEl.textContent = "Internet ya PeerJS load nahi hua. Page reload karo.";
+    showToast("PeerJS load nahi hua");
+    return;
+  }
   if (peer) return;
-  peer = new Peer(joinId ? undefined : "sr-" + Math.random().toString(36).slice(2, 7));
+  const desiredId = joinId ? undefined : "sr-" + Math.random().toString(36).slice(2, 7);
+  peer = new Peer(desiredId);
   peer.on("open", id => {
     if (joinId) {
       statusEl.textContent = "Connecting...";
       setupConn(peer.connect(joinId, { reliable: true }));
     } else {
       roomId = id;
+      const url = getShareUrl(id);
       document.getElementById("roomPill").style.display = "inline-flex";
       document.getElementById("roomCode").textContent = id;
       statusEl.textContent = "Waiting for partner...";
-      const url = location.origin + location.pathname + "?room=" + id;
-      navigator.clipboard?.writeText(url).catch(() => {});
-      showToast("Invite link copied! Partner ko bhej do 💌");
+      inviteUrlEl.value = url;
+      inviteStateEl.textContent = "Ye link copy karke unhe bhej do:";
     }
   });
   peer.on("connection", c => setupConn(c));
-  peer.on("error", () => showToast("Network issue — try reloading"));
+  peer.on("error", err => {
+    inviteStateEl.textContent = "Connection issue: " + (err.type || "retry");
+    showToast("Network issue — try reloading");
+  });
 }
 
 if (params.get("room")) initPeer(params.get("room"));
 
 document.getElementById("bInvite").onclick = () => {
-  if (!roomId && !params.get("room")) initPeer(null);
-  else if (roomId) {
-    const url = location.origin + location.pathname + "?room=" + roomId;
-    navigator.clipboard?.writeText(url).catch(() => {});
-    showToast("Link copied again! Share kar do 🔗");
+  modal.classList.add("open");
+  if (roomId) {
+    inviteUrlEl.value = getShareUrl(roomId);
+    inviteStateEl.textContent = "Ye link copy karke unhe bhej do:";
+  } else if (params.get("room")) {
+    inviteUrlEl.value = location.href;
+    inviteStateEl.textContent = "Aap is room mein joined ho:";
+  } else {
+    inviteUrlEl.value = "Generating link...";
+    inviteStateEl.textContent = "Room create ho raha hai...";
+    initPeer(null);
   }
 };
+document.getElementById("bClose").onclick = () => modal.classList.remove("open");
+document.getElementById("bCopy").onclick = () => {
+  if (inviteUrlEl.value.startsWith("http")) copyText(inviteUrlEl.value);
+};
+document.getElementById("bWA").onclick = () => {
+  if (!inviteUrlEl.value.startsWith("http")) return;
+  const msg = encodeURIComponent("Chalo mere 3D Starlight Retreat mein milte hain ✨❤️ " + inviteUrlEl.value);
+  window.open("https://wa.me/?text=" + msg, "_blank");
+};
+
 document.getElementById("bLantern").onclick = () => {
   spawnLantern(player.x - Math.sin(player.yaw) * 1.6, player.z - Math.cos(player.yaw) * 1.6, true);
   showToast("Sky lantern released 🏮");
@@ -466,7 +561,6 @@ function loop(now) {
   cam.position.set(player.x, groundH(player.x, player.z) + eyeH, player.z);
   cam.rotation.set(player.pitch, player.yaw, 0);
 
-  // Sync position at ~15Hz
   netT += dt;
   if (netT > 0.066 && conn && conn.open) {
     netT = 0;

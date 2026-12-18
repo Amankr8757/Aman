@@ -3,271 +3,519 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Love Garden - a 3D world to walk through</title>
-<meta name="claude:search" content="An interactive 3D flower garden you walk through in first person with WASD or a touch joystick. Hundreds of tulips and roses, a winding path, cherry blossom trees, falling petals and fireflies. Tap a flower to pick it and see I love you in another language. Toggle day and night, trigger a petal shower.">
+<title>Starlight Retreat - 2 Player Cozy World</title>
 <style>
-:root{--bg:#10080c;--fg:#fff;color-scheme:dark}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);overflow:hidden;font:600 14px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+:root{--bg:#0d1021;--fg:#fff;color-scheme:dark}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);overflow:hidden;font:600 13px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block;width:100vw;height:100dvh}
-.hud{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));padding:8px 14px;border-radius:14px;background:#00000066;line-height:1.5;pointer-events:none}
-.btns{position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;gap:8px}
-.btns button{padding:9px 14px;border:1px solid #ffffff40;border-radius:999px;background:#00000080;color:#fff;font:inherit;cursor:pointer}
-#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:12px 20px;border-radius:18px;background:#000000a0;font-size:20px;text-align:center;opacity:0;transition:opacity .35s;pointer-events:none;max-width:86vw}
-#toast small{display:block;font-size:12px;opacity:.7;margin-top:2px}
-#hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;font-size:12px;opacity:.7;pointer-events:none;padding:0 12px}
+
+/* Top Bar */
+.hud{position:fixed;left:12px;top:calc(10px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:6px;z-index:10;pointer-events:none}
+.pill{padding:6px 12px;border-radius:999px;background:rgba(0,0,0,0.48);border:1px solid rgba(255,255,255,0.2);font-size:12px;display:inline-flex;align-items:center;gap:6px;width:fit-content}
+.dot{width:8px;height:8px;border-radius:50%;background:#ff6b6b}
+.dot.on{background:#4ade80;box-shadow:0 0 8px #4ade80}
+
+/* Action Buttons */
+.btns{position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top,0px));display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:58vw;z-index:10}
+button{padding:8px 12px;border:1px solid rgba(255,255,255,0.3);border-radius:999px;background:rgba(0,0,0,0.52);color:#fff;font:inherit;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(0.95);background:rgba(255,150,190,0.35)}
+
+/* Toast & Chat */
+#toast{position:fixed;left:50%;top:calc(74px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:8px 16px;border-radius:16px;background:rgba(0,0,0,0.68);border:1px solid rgba(255,180,210,0.35);font-size:14px;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none;max-width:84vw;z-index:15}
+.chatbar{position:fixed;right:12px;bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;z-index:10;align-items:center}
+.chatbar input{width:130px;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.55);color:#fff;font:inherit;outline:none;touch-action:auto;user-select:text;-webkit-user-select:text}
+.chatbar input::placeholder{color:rgba(255,255,255,0.55)}
 
 /* Fixed Mobile Joystick */
 #joy{
   position:fixed;
-  left:calc(24px + env(safe-area-inset-left,0px));
-  bottom:calc(44px + env(safe-area-inset-bottom,0px));
-  width:110px;
-  height:110px;
+  left:calc(20px + env(safe-area-inset-left,0px));
+  bottom:calc(22px + env(safe-area-inset-bottom,0px));
+  width:104px;height:104px;
   border-radius:50%;
-  border:2px solid rgba(255,255,255,0.45);
-  background:rgba(0,0,0,0.32);
-  backdrop-filter:blur(4px);
-  -webkit-backdrop-filter:blur(4px);
-  touch-action:none;
-  z-index:10;
-  box-shadow:0 4px 16px rgba(0,0,0,0.35);
+  border:2px solid rgba(255,255,255,0.4);
+  background:rgba(0,0,0,0.38);
+  touch-action:none;z-index:10;will-change:transform
 }
 #joy i{
-  position:absolute;
-  left:50%;
-  top:50%;
-  width:46px;
-  height:46px;
-  margin:-23px 0 0 -23px;
-  border-radius:50%;
-  background:rgba(255,255,255,0.82);
-  box-shadow:0 2px 8px rgba(0,0,0,0.4);
-  pointer-events:none;
-  transition:transform 0.06s ease-out;
+  position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;
+  border-radius:50%;background:rgba(255,255,255,0.85);pointer-events:none;
+  will-change:transform;transition:transform .06s ease-out
 }
-#joy.active i{
-  transition:none;
-  background:#ffb3c8;
-}
-/* Hide hint text overlap on very small screens */
-@media (max-width:600px){
-  #hint{left:148px;text-align:right;bottom:calc(20px + env(safe-area-inset-bottom,0px))}
-}
+#joy.active i{transition:none;background:#ffb3c8}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
 <body>
-<div class="hud" id="hud"></div>
-<div class="btns"><button id="bn">🌙 Night</button><button id="bp">🌸 Petals</button></div>
+
+<div class="hud">
+  <div class="pill"><span class="dot" id="dot"></span><span id="status">Solo mode</span></div>
+  <div class="pill" id="roomPill" style="display:none">Room: <b id="roomCode"></b></div>
+</div>
+
+<div class="btns">
+  <button id="bInvite">🔗 Invite</button>
+  <button id="bLantern">🏮 Lantern</button>
+  <button id="bSit">🪑 Sit</button>
+  <button id="bTime">🌅 Sunset</button>
+</div>
+
 <div id="toast"></div>
-<div id="hint">Use joystick / WASD to walk, drag screen to look, tap a flower</div>
+
+<div class="chatbar">
+  <input id="msgIn" type="text" placeholder="Say something..." maxlength="60">
+  <button id="bSend">💌</button>
+</div>
+
 <div id="joy"><i></i></div>
+
 <script>
-const T=THREE;
-let sd=3;const rnd=()=>{sd|=0;sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-const U=(a,b)=>a+(b-a)*rnd(),Gs=()=>(rnd()+rnd()+rnd()-1.5)/1.5;
-const ss=(t,a,b)=>{const x=Math.min(1,Math.max(0,(t-a)/(b-a)));return x*x*(3-2*x)};
-const gh=(x,z)=>.3*Math.sin(x*.13)*Math.cos(z*.11)+.15*Math.sin(x*.31+z*.27);
-const pathX=z=>4*Math.sin(z*.09);
-const PH=[["English","I love you"],["Hindi","मैं तुमसे प्यार करता हूँ"],["Spanish","Te amo"],["French","Je t’aime"],["German","Ich liebe dich"],["Italian","Ti amo"],["Russian","Я тебя люблю"],["Japanese","愛してる"],["Chinese","我爱你"],["Korean","사랑해"],["Arabic","أحبك"],["Bengali","আমি তোমাকে ভালোবাসি"],["Tamil","நான் உன்னை காதலிக்கிறேன்"],["Telugu","నేను నిన్ను ప్రేమిస్తున్నాను"],["Urdu","مجھے تم سے محبت ہے"],["Greek","Σ’ αγαπώ"],["Turkish","Seni seviyorum"],["Thai","ฉันรักคุณ"],["Swahili","Nakupenda"],["Hebrew","אני אוהב אותך"],["Portuguese","Eu te amo"],["Dutch","Ik hou van je"],["Swedish","Jag älskar dig"],["Polish","Kocham cię"],["Vietnamese","Anh yêu em"],["Indonesian","Aku cinta kamu"],["Persian","دوستت دارم"],["Zulu","Ngiyakuthanda"],["Hawaiian","Aloha au iā ʻoe"],["Marathi","मी तुझ्यावर प्रेम करतो"]];
+const T = THREE;
+const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || innerWidth < 800;
 
-const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(renderer.domElement);
-const dom=renderer.domElement,scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.1,130);cam.rotation.order="YXZ";scene.add(cam);
-scene.fog=new T.Fog(0xffd9c4,8,60);scene.background=new T.Color(0xffd9c4);
-const hemi=new T.HemisphereLight(0xfff1e6,0x6aa84f,.9),sun=new T.DirectionalLight(0xffe2b8,.9);sun.position.set(-20,18,-10);scene.add(hemi,sun);
+// --- Scene Setup (60 FPS tuned) ---
+const renderer = new T.WebGLRenderer({ antialias: !isMobile, powerPreference: "high-performance" });
+renderer.setPixelRatio(isMobile ? Math.min(devicePixelRatio, 1.0) : Math.min(devicePixelRatio, 1.5));
+document.body.prepend(renderer.domElement);
+const dom = renderer.domElement;
 
-// ground with rolling hills
-{const g=new T.PlaneGeometry(130,130,90,90);g.rotateX(-Math.PI/2);const p=g.attributes.position,c=new Float32Array(p.count*3);
- for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,gh(x,z));const n=.5+.5*Math.sin(x*.4)*Math.sin(z*.35);c.set([.26+.12*n,.52+.16*n,.22+.08*n],i*3)}
- g.setAttribute("color",new T.BufferAttribute(c,3));g.computeVertexNormals();scene.add(new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true})))}
-// winding path
-{const pos=[],idx=[];for(let k=0;k<=110;k++){const z=55-k,x=pathX(z);for(const s of[-1.1,1.1])pos.push(x+s,gh(x+s,z)+.04,z);if(k)idx.push(2*k-2,2*k-1,2*k,2*k-1,2*k+1,2*k)}
- const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
- scene.add(new T.Mesh(g,new T.MeshLambertMaterial({color:0xe6d2b0,side:T.DoubleSide})))}
+const scene = new T.Scene();
+const cam = new T.PerspectiveCamera(65, 1, 0.1, 110);
+cam.rotation.order = "YXZ";
+scene.add(cam);
 
-// flower geometry
-function tulipGeo(){
-  const pts=[[0,0],[.05,.03],[.085,.1],[.085,.19],[.06,.26],[.025,.31],[0,.32]].map(p=>new T.Vector2(p[0],p[1]));
-  const g=new T.LatheGeometry(pts,12),p=g.attributes.position,c=new Float32Array(p.count*3);
-  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),f=1+.28*ss(y,.18,.32)*Math.cos(Math.atan2(z,x)*3),b=.45+.55*ss(y,0,.3);
-    p.setX(i,x*f);p.setZ(i,z*f);c.set([b,b,b],i*3)}
-  g.setAttribute("color",new T.BufferAttribute(c,3));g.computeVertexNormals();return g}
-function petalPos(i,N,b,s,v,o){
-  const t=i/(N-1),open=ss(b,(1-t)*.5,(1-t)*.5+.5),span=(2.7-t)*(.5+.5*Math.sqrt(v)),ang=i*2.399+(s-.5)*span;
-  const r0=.14+.95*Math.pow(t,.85),rad=r0*(.55+.45*v)+open*v*v*(.04+.5*t),y0=.21*(1-t),yT=1.35-.55*t;
-  o[0]=rad*Math.cos(ang);o[2]=rad*Math.sin(ang);o[1]=y0+(yT-y0)*v-.3*open*v*v+.07*Math.sin(s*9.4+i)*v*v*open}
-function roseGeo(){
-  const N=18,SU=10,VV=8,pos=[],col=[],idx=[],o=[0,0,0];
-  for(let i=0;i<N;i++){const base=pos.length/3,tt=i/(N-1);
-    for(let a=0;a<=SU;a++)for(let c=0;c<=VV;c++){petalPos(i,N,.9,a/SU,c/VV,o);pos.push(...o);
-      const v=c/VV,e=Math.abs(a/SU-.5)*2,b=(.3+.7*ss(v,0,.8)+.15*e*e)*(.55+.5*tt);col.push(b,b,b)}
-    for(let a=0;a<SU;a++)for(let c=0;c<VV;c++){const p=base+a*(VV+1)+c,q=base+(a+1)*(VV+1)+c;idx.push(p,q,p+1,q,q+1,p+1)}}
-  const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setAttribute("color",new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();return g}
+const hemi = new T.HemisphereLight(0x6e85ff, 0x1a261e, 0.65);
+const dir = new T.DirectionalLight(0xffcba4, 0.6);
+dir.position.set(-18, 16, -24);
+const fireLight = new T.PointLight(0xff8c42, 2.2, 16);
+fireLight.position.set(0, 1.2, 0);
+scene.add(hemi, dir, fireLight);
 
-// scatter flower patches
-const TP=[0xff5d8f,0xff3b5c,0xffd447,0xffffff,0xb06bff,0xff8c42],RP=[0xd1102f,0xff6b8a,0xfff3f0,0xffc83d,0xe0306a];
-const F=[];
-for(let k=0;k<17;k++){let cx,cz;do{cx=U(-40,40);cz=U(-40,40)}while(Math.abs(cx-pathX(cz))<6);
-  const type=k%2,pal=type?RP:TP,col=pal[Math.floor(rnd()*pal.length)];
-  for(let j=0;j<18;j++){const x=cx+Gs()*5,z=cz+Gs()*5;
-    if(Math.abs(x-pathX(z))<1.5||Math.hypot(x,z)>46)continue;
-    F.push({type,x,z,y:gh(x,z),h:type?U(.5,.85):U(.4,.75),s:type?U(.8,1.25)*.11:U(.8,1.35),ry:U(0,6.28),col:new T.Color(col).multiplyScalar(U(.8,1.1))})}}
-const tl=F.filter(f=>f.type===0),rs=F.filter(f=>f.type===1);
-const fm=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-const tulips=new T.InstancedMesh(tulipGeo(),fm,tl.length),roses=new T.InstancedMesh(roseGeo(),fm,rs.length);
-const sg=new T.CylinderGeometry(.012,.015,1,5);sg.translate(0,.5,0);
-const stems=new T.InstancedMesh(sg,new T.MeshLambertMaterial({color:0x3f8f3f}),F.length);
-const lg=new T.ConeGeometry(.06,.5,4);lg.translate(0,.25,0);
-const leaves=new T.InstancedMesh(lg,new T.MeshLambertMaterial({color:0x4aa24a,side:T.DoubleSide}),F.length*2);
-const D=new T.Object3D(),ZERO=new T.Matrix4().makeScale(0,0,0);
-F.forEach((f,i)=>{f.i=i;
-  D.position.set(f.x,f.y,f.z);D.rotation.set(0,f.ry,0);D.scale.set(1,f.h,1);D.updateMatrix();stems.setMatrixAt(i,D.matrix);
-  for(let l=0;l<2;l++){D.position.set(f.x,f.y,f.z);D.rotation.set(.5+.2*l,f.ry+l*3.1,0);D.scale.set(1,f.h*.7,.3);D.updateMatrix();leaves.setMatrixAt(i*2+l,D.matrix)}});
-[[tl,tulips],[rs,roses]].forEach(([arr,mesh])=>arr.forEach((f,j)=>{f.j=j;
-  D.position.set(f.x,f.y+f.h,f.z);D.rotation.set(0,f.ry,0);D.scale.setScalar(f.s);D.updateMatrix();mesh.setMatrixAt(j,D.matrix);mesh.setColorAt(j,f.col)}));
-scene.add(stems,leaves,tulips,roses);
+scene.background = new T.Color(0x0b0e24);
+scene.fog = new T.Fog(0x0b0e24, 12, 62);
 
-// grass
-{const gg=new T.ConeGeometry(.045,.5,3);gg.translate(0,.25,0);const n=7000,gm=new T.InstancedMesh(gg,new T.MeshLambertMaterial({color:0xffffff}),n);
- for(let i=0;i<n;i++){let x,z;do{x=U(-48,48);z=U(-48,48)}while(Math.abs(x-pathX(z))<1.3);
-  D.position.set(x,gh(x,z),z);D.rotation.set(U(-.2,.2),U(0,6.28),U(-.2,.2));D.scale.set(1,U(.5,1.4),1);D.updateMatrix();gm.setMatrixAt(i,D.matrix);gm.setColorAt(i,new T.Color().setHSL(U(.22,.31),.55,U(.28,.42)))}
- scene.add(gm)}
-// cherry trees
-const TREES=[[-9,20],[10,8],[-12,-6],[9,-22],[-6,-30],[14,28]];
-for(const [x,z] of TREES){const y=gh(x,z),tr=new T.Mesh(new T.CylinderGeometry(.18,.3,2.6,7),new T.MeshLambertMaterial({color:0x6b4a3a}));tr.position.set(x,y+1.3,z);scene.add(tr);
-  const m=new T.MeshLambertMaterial({color:0xffb7c9});for(let i=0;i<7;i++){const b=new T.Mesh(new T.IcosahedronGeometry(U(1,1.7),1),m);b.position.set(x+Gs()*1.6,y+3.2+U(0,1.4),z+Gs()*1.6);scene.add(b)}}
+// --- Terrain & Lake ---
+const groundH = (x, z) => {
+  const d = Math.hypot(x, z);
+  const lake = Math.hypot(x - 14, z + 10);
+  if (lake < 9.5) return -0.85;
+  let h = 0.25 * Math.sin(x * 0.14) * Math.cos(z * 0.12);
+  if (d < 5.5) h *= Math.max(0, (d - 2.5) / 3); // flat around campfire
+  if (d > 26) h += (d - 26) * 0.18;
+  return h;
+};
 
-// particles
-function pts(n,size,color,extra){const g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(new Float32Array(n*3),3));
-  const m=new T.PointsMaterial(Object.assign({size,color,transparent:true,depthWrite:false},extra||{}));const p=new T.Points(g,m);p.frustumCulled=false;scene.add(p);return p}
-const petals=pts(450,.16,0xff9db8),flies=pts(140,.18,0xffee88,{blending:T.AdditiveBlending,opacity:0}),stars=pts(350,.9,0xffffff,{fog:false,opacity:0,sizeAttenuation:false});
-const burst=pts(700,.2,0xff6f91,{opacity:0}),bv=new Float32Array(700*3);let burstT=0;
-const player={x:pathX(42),z:42,yaw:0,pitch:-.05,bob:0};
-{const a=petals.geometry.attributes.position.array;for(let i=0;i<450;i++)a.set([player.x+U(-22,22),U(0,14),player.z+U(-22,22)],i*3);
- const f=flies.geometry.attributes.position.array;for(let i=0;i<140;i++)f.set([U(-40,40),U(.3,3),U(-40,40)],i*3);
- const s=stars.geometry.attributes.position.array;for(let i=0;i<350;i++){const a1=U(0,6.28),a2=U(.1,1.5),r=100;s.set([r*Math.cos(a1)*Math.cos(a2),r*Math.sin(a2),r*Math.sin(a1)*Math.cos(a2)],i*3)}}
-
-// day / night
-let nt=0,ntTarget=0;const C={d:[0xffd9c4,0xfff1e6,0x6aa84f,.9,0xffe2b8,.9],n:[0x0a0c24,0x6f7bd8,0x1c2a1c,.4,0x8fa4ff,.45]},tc=new T.Color();
-function applyTime(){tc.set(C.d[0]).lerp(new T.Color(C.n[0]),nt);scene.background.copy(tc);scene.fog.color.copy(tc);
-  hemi.color.set(C.d[1]).lerp(new T.Color(C.n[1]),nt);hemi.groundColor.set(C.d[2]).lerp(new T.Color(C.n[2]),nt);hemi.intensity=C.d[3]+(C.n[3]-C.d[3])*nt;
-  sun.color.set(C.d[4]).lerp(new T.Color(C.n[4]),nt);sun.intensity=C.d[5]+(C.n[5]-C.d[5])*nt;flies.material.opacity=ss(nt,.3,1);stars.material.opacity=ss(nt,.4,1)}
-const bn=document.getElementById("bn");bn.onclick=()=>{ntTarget=ntTarget?0:1;bn.innerHTML=ntTarget?"☀️ Day":"🌙 Night"};
-document.getElementById("bp").onclick=()=>{burstT=5;const a=burst.geometry.attributes.position.array;
-  for(let i=0;i<700;i++){const r=U(.5,3),t=U(0,6.28);a.set([player.x+r*Math.cos(t),gh(player.x,player.z)+1,player.z+r*Math.sin(t)],i*3);bv.set([Gs()*2.5,U(3,9),Gs()*2.5],i*3)}};
-
-// picking
-const seen=new Set();let picked=0;const ray=new T.Raycaster(),hud=document.getElementById("hud"),toast=document.getElementById("toast");let toastT=0;
-const words=[];
-function sayIt(lang,phr,pos){
-  toast.innerHTML=phr+"<small>"+lang+"</small>";toast.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>toast.style.opacity=0,2600);
-  const c=document.createElement("canvas");c.width=512;c.height=160;const x=c.getContext("2d");x.textAlign="center";x.font='bold 58px "Noto Sans",system-ui,sans-serif';
-  x.lineWidth=8;x.strokeStyle="#3a0818";x.strokeText(phr,256,84);x.fillStyle="#ffb3c8";x.fillText(phr,256,84);
-  const sp=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true,depthTest:false}));sp.scale.set(2.6,.81,1);sp.position.copy(pos);scene.add(sp);words.push({sp,t:0})}
-function pick(cx,cy){
-  ray.setFromCamera(new T.Vector2(cx/innerWidth*2-1,-(cy/innerHeight)*2+1),cam);ray.far=7;
-  const hits=ray.intersectObjects([tulips,roses]);if(!hits.length){return}
-  const h=hits[0],f=(h.object===tulips?tl:rs)[h.instanceId];if(f.gone)return;f.gone=true;
-  h.object.setMatrixAt(h.instanceId,ZERO);h.object.instanceMatrix.needsUpdate=true;stems.setMatrixAt(f.i,ZERO);stems.instanceMatrix.needsUpdate=true;
-  const k=Math.floor(rnd()*PH.length);seen.add(k);picked++;sayIt(PH[k][0],PH[k][1],new T.Vector3(f.x,f.y+f.h+.5,f.z));updateHud()}
-function updateHud(){hud.innerHTML="🌷 Flowers picked: "+picked+"<br>🌍 Languages found: "+seen.size+" / "+PH.length}updateHud();
-
-// input (Keyboard + Fixed Mobile Joystick + Touch/Mouse Look)
-const keys={},joy={x:0,y:0},joyEl=document.getElementById("joy"),joyKnob=joyEl.firstElementChild,ptrs=new Map();
-let joyPtrId=null,joyOriginX=0,joyOriginY=0;
-const JOY_MAX_R=34;
-
-addEventListener("keydown",e=>keys[e.code]=true);
-addEventListener("keyup",e=>keys[e.code]=false);
-
-function updateJoy(clientX,clientY){
-  const dx=clientX-joyOriginX,dy=clientY-joyOriginY;
-  const dist=Math.hypot(dx,dy);
-  const clamped=Math.min(JOY_MAX_R,dist);
-  const angle=Math.atan2(dy,dx);
-  const kx=Math.cos(angle)*clamped;
-  const ky=Math.sin(angle)*clamped;
-  joy.x=kx/JOY_MAX_R;
-  joy.y=ky/JOY_MAX_R;
-  joyKnob.style.transform=`translate(${kx}px,${ky}px)`;
+const gGeo = new T.PlaneGeometry(110, 110, isMobile ? 36 : 56, isMobile ? 36 : 56);
+gGeo.rotateX(-Math.PI / 2);
+{
+  const p = gGeo.attributes.position, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), y = groundH(x, z);
+    p.setY(i, y);
+    const n = 0.5 + 0.5 * Math.sin(x * 0.3) * Math.cos(z * 0.3);
+    c.set(y < -0.2 ? [0.12, 0.2, 0.22] : [0.12 + 0.06 * n, 0.28 + 0.1 * n, 0.16 + 0.05 * n], i * 3);
+  }
+  gGeo.setAttribute("color", new T.BufferAttribute(c, 3));
+  gGeo.computeVertexNormals();
+  scene.add(new T.Mesh(gGeo, new T.MeshLambertMaterial({ vertexColors: true })));
 }
 
-joyEl.addEventListener("pointerdown",e=>{
-  e.stopPropagation();
-  e.preventDefault();
-  if(joyPtrId!==null)return;
-  joyPtrId=e.pointerId;
-  joyEl.setPointerCapture(e.pointerId);
-  const r=joyEl.getBoundingClientRect();
-  joyOriginX=r.left+r.width/2;
-  joyOriginY=r.top+r.height/2;
+// Cozy Lake
+const water = new T.Mesh(
+  new T.CircleGeometry(9.6, 28),
+  new T.MeshBasicMaterial({ color: 0x1b3a5c, transparent: true, opacity: 0.88 })
+);
+water.rotation.x = -Math.PI / 2;
+water.position.set(14, -0.35, -10);
+scene.add(water);
+
+// --- Campfire & Logs ---
+const fireGroup = new T.Group();
+for (let i = 0; i < 4; i++) {
+  const log = new T.Mesh(
+    new T.CylinderGeometry(0.11, 0.11, 1.3, 6),
+    new T.MeshLambertMaterial({ color: 0x4e3222 })
+  );
+  log.rotation.set(Math.PI / 2, 0, i * Math.PI / 4);
+  log.position.y = 0.08;
+  fireGroup.add(log);
+}
+const stonesMat = new T.MeshLambertMaterial({ color: 0x6b6f75 });
+for (let i = 0; i < 9; i++) {
+  const a = (i / 9) * Math.PI * 2;
+  const st = new T.Mesh(new T.DodecahedronGeometry(0.18, 0), stonesMat);
+  st.position.set(Math.cos(a) * 0.85, 0.08, Math.sin(a) * 0.85);
+  fireGroup.add(st);
+}
+const flame1 = new T.Mesh(new T.ConeGeometry(0.32, 0.9, 6), new T.MeshBasicMaterial({ color: 0xff6b2b }));
+flame1.position.y = 0.45;
+const flame2 = new T.Mesh(new T.ConeGeometry(0.18, 0.55, 5), new T.MeshBasicMaterial({ color: 0xffd166 }));
+flame2.position.y = 0.35;
+fireGroup.add(flame1, flame2);
+scene.add(fireGroup);
+
+// Sitting Logs (2 cozy benches)
+const seats = [
+  { x: 0, z: 2.3, yaw: Math.PI },
+  { x: 2.3, z: 0, yaw: -Math.PI / 2 }
+];
+for (const s of seats) {
+  const bench = new T.Mesh(
+    new T.CylinderGeometry(0.22, 0.22, 1.7, 7),
+    new T.MeshLambertMaterial({ color: 0x5c3d2e })
+  );
+  bench.position.set(s.x, 0.22, s.z);
+  bench.rotation.set(0, s.yaw, Math.PI / 2);
+  scene.add(bench);
+}
+
+// --- Trees & Glowing Flowers ---
+const trunkMat = new T.MeshLambertMaterial({ color: 0x3b2a22 });
+const leafColors = [0x1f4f3c, 0x2a5c44, 0xff9eb8];
+for (let i = 0; i < 22; i++) {
+  const a = (i / 22) * Math.PI * 2 + Math.sin(i * 3) * 0.2;
+  const r = 11 + (i % 5) * 4.5;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  if (Math.hypot(x - 14, z + 10) < 11) continue;
+  const y = groundH(x, z);
+  const tr = new T.Mesh(new T.CylinderGeometry(0.16, 0.28, 2.2, 6), trunkMat);
+  tr.position.set(x, y + 1.1, z);
+  const crown = new T.Mesh(
+    new T.IcosahedronGeometry(1.7 + (i % 3) * 0.35, 0),
+    new T.MeshLambertMaterial({ color: leafColors[i % 3] })
+  );
+  crown.position.set(x, y + 2.8, z);
+  scene.add(tr, crown);
+}
+
+// Stars & Fireflies
+const STAR_N = 260, FLY_N = isMobile ? 55 : 95;
+function makePts(n, size, color, extra) {
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(new Float32Array(n * 3), 3));
+  const p = new T.Points(g, new T.PointsMaterial(Object.assign({ size, color, transparent: true, depthWrite: false }, extra)));
+  p.frustumCulled = false;
+  scene.add(p);
+  return p;
+}
+const stars = makePts(STAR_N, 1.3, 0xffffff, { fog: false, sizeAttenuation: false, opacity: 0.9 });
+const flies = makePts(FLY_N, 0.2, 0xffe885, { blending: T.AdditiveBlending, opacity: 0.85 });
+{
+  const s = stars.geometry.attributes.position.array;
+  for (let i = 0; i < STAR_N; i++) {
+    const a1 = Math.random() * Math.PI * 2, a2 = 0.12 + Math.random() * 1.4, r = 95;
+    s.set([r * Math.cos(a1) * Math.cos(a2), r * Math.sin(a2), r * Math.sin(a1) * Math.cos(a2)], i * 3);
+  }
+  const f = flies.geometry.attributes.position.array;
+  for (let i = 0; i < FLY_N; i++) {
+    f.set([(Math.random() - 0.5) * 34, 0.5 + Math.random() * 3, (Math.random() - 0.5) * 34], i * 3);
+  }
+}
+
+// Moon
+const moon = new T.Mesh(new T.SphereGeometry(2.6, 16, 16), new T.MeshBasicMaterial({ color: 0xfff5d6, fog: false }));
+moon.position.set(-28, 32, -48);
+scene.add(moon);
+
+// --- Sky Lanterns ---
+const lanterns = [];
+function spawnLantern(x, z, broadcast = false) {
+  const l = new T.Mesh(
+    new T.CylinderGeometry(0.24, 0.2, 0.42, 6),
+    new T.MeshBasicMaterial({ color: 0xffb36b })
+  );
+  l.position.set(x, groundH(x, z) + 1.4, z);
+  scene.add(l);
+  lanterns.push({ mesh: l, t: 0, phase: Math.random() * 6 });
+  if (broadcast && conn && conn.open) conn.send({ type: "lantern", x, z });
+}
+
+// --- Partner Avatar (Player 2) ---
+const partner = new T.Group();
+const pBody = new T.Mesh(new T.CapsuleGeometry ? new T.CylinderGeometry(0.26, 0.34, 0.9, 8) : new T.CylinderGeometry(0.26, 0.34, 0.9, 8), new T.MeshLambertMaterial({ color: 0xff85a2, emissive: 0x3a0f1f }));
+pBody.position.y = 0.7;
+const pHead = new T.Mesh(new T.SphereGeometry(0.28, 12, 12), new T.MeshLambertMaterial({ color: 0xffe4d6 }));
+pHead.position.y = 1.42;
+const pHalo = new T.Mesh(new T.TorusGeometry(0.22, 0.03, 6, 16), new T.MeshBasicMaterial({ color: 0xffd166 }));
+pHalo.rotation.x = Math.PI / 2;
+pHalo.position.y = 1.82;
+partner.add(pBody, pHead, pHalo);
+partner.visible = false;
+scene.add(partner);
+
+// --- Floating Chat Bubble ---
+const bubbles = [];
+function showToast(txt) {
+  const t = document.getElementById("toast");
+  t.textContent = txt;
+  t.style.opacity = 1;
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => (t.style.opacity = 0), 3200);
+}
+function spawnBubble(txt, x, y, z) {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 128;
+  const ctx = c.getContext("2d");
+  ctx.font = "bold 40px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(0,0,0,0.65)";
+  ctx.fillRect(36, 20, 440, 84);
+  ctx.fillStyle = "#ffc2d4";
+  ctx.fillText(txt.slice(0, 26), 256, 75);
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthTest: false }));
+  sp.scale.set(2.4, 0.6, 1);
+  sp.position.set(x, y, z);
+  scene.add(sp);
+  bubbles.push({ sp, t: 0 });
+}
+
+// --- Time Modes (0: Night, 1: Sunset) ---
+let timeMode = 0; // 0 = Night, 1 = Sunset
+const applyTimeMode = (m, broadcast = false) => {
+  timeMode = m;
+  const btn = document.getElementById("bTime");
+  if (m === 0) {
+    scene.background.set(0x0b0e24); scene.fog.color.set(0x0b0e24);
+    hemi.color.set(0x6e85ff); hemi.intensity = 0.65;
+    dir.color.set(0xffcba4); dir.intensity = 0.55;
+    stars.material.opacity = 0.9; moon.visible = true;
+    btn.textContent = "🌅 Sunset";
+  } else {
+    scene.background.set(0x3a1f3d); scene.fog.color.set(0x522a44);
+    hemi.color.set(0xffb48f); hemi.intensity = 0.9;
+    dir.color.set(0xff8c66); dir.intensity = 0.95;
+    stars.material.opacity = 0.25; moon.visible = false;
+    btn.textContent = "🌙 Night";
+  }
+  if (broadcast && conn && conn.open) conn.send({ type: "time", m });
+};
+
+// --- Player State ---
+const player = { x: 0, z: 4.5, yaw: 0, pitch: -0.06, bob: 0, sitting: false };
+let pTarget = { x: 0, z: 4.5, yaw: 0 };
+
+// --- PeerJS 2-Player Multiplayer ---
+let peer = null, conn = null, roomId = null;
+const dotEl = document.getElementById("dot"), statusEl = document.getElementById("status");
+const params = new URLSearchParams(location.search);
+
+function setConnected(ok, text) {
+  dotEl.classList.toggle("on", ok);
+  statusEl.textContent = text;
+  partner.visible = ok;
+}
+function setupConn(c) {
+  conn = c;
+  conn.on("open", () => {
+    setConnected(true, "Partner joined ❤️");
+    showToast("Connected! Ab dono saath ghoom sakte ho ✨");
+  });
+  conn.on("data", d => {
+    if (d.type === "pos") { pTarget.x = d.x; pTarget.z = d.z; pTarget.yaw = d.yaw; }
+    else if (d.type === "lantern") spawnLantern(d.x, d.z, false);
+    else if (d.type === "time") applyTimeMode(d.m, false);
+    else if (d.type === "chat") {
+      showToast("Partner: " + d.msg);
+      spawnBubble(d.msg, partner.position.x, partner.position.y + 2.3, partner.position.z);
+    }
+  });
+  conn.on("close", () => { setConnected(false, "Partner left"); conn = null; });
+}
+
+function initPeer(joinId) {
+  if (peer) return;
+  peer = new Peer(joinId ? undefined : "sr-" + Math.random().toString(36).slice(2, 7));
+  peer.on("open", id => {
+    if (joinId) {
+      statusEl.textContent = "Connecting...";
+      setupConn(peer.connect(joinId, { reliable: true }));
+    } else {
+      roomId = id;
+      document.getElementById("roomPill").style.display = "inline-flex";
+      document.getElementById("roomCode").textContent = id;
+      statusEl.textContent = "Waiting for partner...";
+      const url = location.origin + location.pathname + "?room=" + id;
+      navigator.clipboard?.writeText(url).catch(() => {});
+      showToast("Invite link copied! Partner ko bhej do 💌");
+    }
+  });
+  peer.on("connection", c => setupConn(c));
+  peer.on("error", () => showToast("Network issue — try reloading"));
+}
+
+if (params.get("room")) initPeer(params.get("room"));
+
+document.getElementById("bInvite").onclick = () => {
+  if (!roomId && !params.get("room")) initPeer(null);
+  else if (roomId) {
+    const url = location.origin + location.pathname + "?room=" + roomId;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    showToast("Link copied again! Share kar do 🔗");
+  }
+};
+document.getElementById("bLantern").onclick = () => {
+  spawnLantern(player.x - Math.sin(player.yaw) * 1.6, player.z - Math.cos(player.yaw) * 1.6, true);
+  showToast("Sky lantern released 🏮");
+};
+document.getElementById("bSit").onclick = () => {
+  player.sitting = !player.sitting;
+  if (player.sitting) {
+    const seat = conn && params.get("room") ? seats[1] : seats[0];
+    player.x = seat.x; player.z = seat.z; player.yaw = seat.yaw;
+    document.getElementById("bSit").textContent = "🚶 Stand";
+  } else {
+    document.getElementById("bSit").textContent = "🪑 Sit";
+  }
+};
+document.getElementById("bTime").onclick = () => applyTimeMode(timeMode ? 0 : 1, true);
+
+const msgIn = document.getElementById("msgIn");
+function sendMsg() {
+  const txt = msgIn.value.trim();
+  if (!txt) return;
+  msgIn.value = "";
+  showToast("You: " + txt);
+  if (conn && conn.open) conn.send({ type: "chat", msg: txt });
+}
+document.getElementById("bSend").onclick = sendMsg;
+msgIn.addEventListener("keydown", e => { if (e.key === "Enter") sendMsg(); });
+
+// --- Controls (Keyboard + Fixed Multi-touch Joystick + Look) ---
+const keys = {}, joy = { x: 0, y: 0 }, joyEl = document.getElementById("joy"), joyKnob = joyEl.firstElementChild;
+const ptrs = new Map();
+let joyPtrId = null, jOX = 0, jOY = 0;
+const JOY_R = 32;
+
+addEventListener("keydown", e => { if (document.activeElement !== msgIn) keys[e.code] = true; });
+addEventListener("keyup", e => { keys[e.code] = false; });
+
+function setJoy(cx, cy) {
+  const dx = cx - jOX, dy = cy - jOY, d = Math.hypot(dx, dy);
+  const cl = Math.min(JOY_R, d), a = Math.atan2(dy, dx);
+  const kx = Math.cos(a) * cl, ky = Math.sin(a) * cl;
+  joy.x = kx / JOY_R; joy.y = ky / JOY_R;
+  joyKnob.style.transform = `translate3d(${kx}px,${ky}px,0)`;
+}
+joyEl.addEventListener("pointerdown", e => {
+  e.stopPropagation(); e.preventDefault();
+  if (joyPtrId !== null) return;
+  joyPtrId = e.pointerId; joyEl.setPointerCapture(e.pointerId);
+  const r = joyEl.getBoundingClientRect();
+  jOX = r.left + r.width / 2; jOY = r.top + r.height / 2;
   joyEl.classList.add("active");
-  updateJoy(e.clientX,e.clientY);
+  setJoy(e.clientX, e.clientY);
 });
-joyEl.addEventListener("pointermove",e=>{
-  if(e.pointerId!==joyPtrId)return;
-  e.stopPropagation();
-  updateJoy(e.clientX,e.clientY);
+joyEl.addEventListener("pointermove", e => {
+  if (e.pointerId !== joyPtrId) return;
+  e.stopPropagation(); setJoy(e.clientX, e.clientY);
 });
-const joyEnd=e=>{
-  if(e.pointerId!==joyPtrId)return;
-  e.stopPropagation();
-  joyPtrId=null;
-  joy.x=0;joy.y=0;
+const endJoy = e => {
+  if (e.pointerId !== joyPtrId) return;
+  e.stopPropagation(); joyPtrId = null; joy.x = 0; joy.y = 0;
   joyEl.classList.remove("active");
-  joyKnob.style.transform="translate(0px,0px)";
+  joyKnob.style.transform = "translate3d(0,0,0)";
 };
-joyEl.addEventListener("pointerup",joyEnd);
-joyEl.addEventListener("pointercancel",joyEnd);
+joyEl.addEventListener("pointerup", endJoy);
+joyEl.addEventListener("pointercancel", endJoy);
 
-// Screen drag to look & tap to pick
-dom.addEventListener("pointerdown",e=>{
+dom.addEventListener("pointerdown", e => {
   dom.setPointerCapture(e.pointerId);
-  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now(),mv:0});
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
 });
-dom.addEventListener("pointermove",e=>{
-  const p=ptrs.get(e.pointerId);if(!p)return;
-  player.yaw-=(e.clientX-p.x)*.005;
-  player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch-(e.clientY-p.y)*.004));
-  p.mv+=Math.abs(e.clientX-p.x)+Math.abs(e.clientY-p.y);
-  p.x=e.clientX;p.y=e.clientY;
+dom.addEventListener("pointermove", e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  player.yaw -= (e.clientX - p.x) * 0.005;
+  player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch - (e.clientY - p.y) * 0.004));
+  p.x = e.clientX; p.y = e.clientY;
 });
-const up=e=>{
-  const p=ptrs.get(e.pointerId);if(!p)return;
-  ptrs.delete(e.pointerId);
-  if(p.mv<10&&performance.now()-p.t<400)pick(e.clientX,e.clientY);
-};
-dom.addEventListener("pointerup",up);
-dom.addEventListener("pointercancel",up);
+const endLook = e => ptrs.delete(e.pointerId);
+dom.addEventListener("pointerup", endLook);
+dom.addEventListener("pointercancel", endLook);
 
-function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener("resize",resize);resize();
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+resize();
 
-let last=performance.now();
-function frame(now){
-  const dt=Math.min(.05,(now-last)/1000);last=now;const time=now/1000;
-  let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y,s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
-  const m=Math.hypot(f,s);if(m>1){f/=m;s/=m}
-  const sp=keys.ShiftLeft||keys.ShiftRight?6.5:3.4,sn=Math.sin(player.yaw),cs=Math.cos(player.yaw);
-  player.x+=(-sn*f+cs*s)*sp*dt;player.z+=(-cs*f-sn*s)*sp*dt;
-  for(const [tx,tz] of TREES){const dx=player.x-tx,dz=player.z-tz,d=Math.hypot(dx,dz);if(d<.8){player.x=tx+dx/d*.8;player.z=tz+dz/d*.8}}
-  const r=Math.hypot(player.x,player.z);if(r>46){player.x*=46/r;player.z*=46/r}
-  player.bob+=Math.hypot(f,s)*sp*dt*2.2;
-  cam.position.set(player.x,gh(player.x,player.z)+1.65+.035*Math.sin(player.bob),player.z);cam.rotation.set(player.pitch,player.yaw,0);
-  nt+=(ntTarget-nt)*Math.min(1,dt*1.6);applyTime();
-  // falling petals wrap around the player
-  const a=petals.geometry.attributes.position.array;
-  for(let i=0;i<450;i++){const k=i*3;a[k+1]-=dt*(.5+(i%7)*.12);a[k]+=Math.sin(time+i)*dt*.5;
-    if(a[k+1]<gh(a[k],a[k+2])){a[k+1]=14;a[k]=player.x+U(-22,22);a[k+2]=player.z+U(-22,22)}
-    if(Math.abs(a[k]-player.x)>22)a[k]=player.x+(a[k]<player.x?22:-22);if(Math.abs(a[k+2]-player.z)>22)a[k+2]=player.z+(a[k+2]<player.z?22:-22)}
-  petals.geometry.attributes.position.needsUpdate=true;
-  const fa=flies.geometry.attributes.position.array;for(let i=0;i<140;i++){const k=i*3;fa[k]+=Math.sin(time*.7+i)*dt*.6;fa[k+1]+=Math.cos(time*.9+i*1.3)*dt*.3;fa[k+2]+=Math.cos(time*.6+i)*dt*.6;if(fa[k+1]<.3)fa[k+1]=.3}
-  flies.geometry.attributes.position.needsUpdate=true;
-  if(burstT>0){burstT-=dt;const b=burst.geometry.attributes.position.array;
-    for(let i=0;i<700;i++){const k=i*3;bv[k+1]-=9*dt;b[k]+=bv[k]*dt;b[k+1]+=bv[k+1]*dt;b[k+2]+=bv[k+2]*dt;const gy=gh(b[k],b[k+2])+.03;if(b[k+1]<gy){b[k+1]=gy;bv[k]*=.5;bv[k+1]=0;bv[k+2]*=.5}}
-    burst.geometry.attributes.position.needsUpdate=true;burst.material.opacity=Math.min(1,burstT)}else burst.material.opacity=0;
-  for(let i=words.length-1;i>=0;i--){const w=words[i];w.t+=dt;w.sp.position.y+=dt*.5;w.sp.material.opacity=1-ss(w.t,1.8,3);if(w.t>3){scene.remove(w.sp);words.splice(i,1)}}
-  renderer.render(scene,cam);requestAnimationFrame(frame)}
-requestAnimationFrame(frame);
+// --- Main Loop ---
+let last = performance.now(), netT = 0;
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  const t = now / 1000;
+
+  if (!player.sitting) {
+    let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y;
+    let s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+    const m = Math.hypot(f, s);
+    if (m > 1) { f /= m; s /= m; }
+    const sp = 3.8, sn = Math.sin(player.yaw), cs = Math.cos(player.yaw);
+    const nx = player.x + (-sn * f + cs * s) * sp * dt;
+    const nz = player.z + (-cs * f - sn * s) * sp * dt;
+    if (Math.hypot(nx, nz) < 26 && Math.hypot(nx - 14, nz + 10) > 9.4 && Math.hypot(nx, nz) > 1.2) {
+      player.x = nx; player.z = nz;
+    }
+    player.bob += Math.hypot(f, s) * sp * dt * 2.2;
+  }
+
+  const eyeH = player.sitting ? 1.15 : 1.62 + 0.03 * Math.sin(player.bob);
+  cam.position.set(player.x, groundH(player.x, player.z) + eyeH, player.z);
+  cam.rotation.set(player.pitch, player.yaw, 0);
+
+  // Sync position at ~15Hz
+  netT += dt;
+  if (netT > 0.066 && conn && conn.open) {
+    netT = 0;
+    conn.send({ type: "pos", x: +player.x.toFixed(2), z: +player.z.toFixed(2), yaw: +player.yaw.toFixed(2) });
+  }
+  if (partner.visible) {
+    partner.position.x += (pTarget.x - partner.position.x) * Math.min(1, dt * 10);
+    partner.position.z += (pTarget.z - partner.position.z) * Math.min(1, dt * 10);
+    partner.position.y = groundH(partner.position.x, partner.position.z);
+    partner.rotation.y = pTarget.yaw;
+  }
+
+  // Campfire flicker
+  flame1.scale.set(1 + 0.08 * Math.sin(t * 11), 1 + 0.14 * Math.sin(t * 13), 1 + 0.08 * Math.cos(t * 9));
+  flame2.scale.y = 1 + 0.2 * Math.cos(t * 16);
+  fireLight.intensity = 2.0 + 0.35 * Math.sin(t * 10);
+
+  // Fireflies
+  const fa = flies.geometry.attributes.position.array;
+  for (let i = 0; i < FLY_N; i++) {
+    const k = i * 3;
+    fa[k] += Math.sin(t * 0.6 + i) * dt * 0.5;
+    fa[k + 1] += Math.cos(t * 0.8 + i * 1.2) * dt * 0.25;
+    fa[k + 2] += Math.cos(t * 0.5 + i) * dt * 0.5;
+    if (fa[k + 1] < 0.4) fa[k + 1] = 0.4;
+  }
+  flies.geometry.attributes.position.needsUpdate = true;
+
+  // Sky lanterns
+  for (let i = lanterns.length - 1; i >= 0; i--) {
+    const l = lanterns[i];
+    l.t += dt;
+    l.mesh.position.y += dt * 1.3;
+    l.mesh.position.x += Math.sin(t * 0.7 + l.phase) * dt * 0.35;
+    if (l.t > 28) { scene.remove(l.mesh); lanterns.splice(i, 1); }
+  }
+
+  // Chat bubbles
+  for (let i = bubbles.length - 1; i >= 0; i--) {
+    const b = bubbles[i];
+    b.t += dt; b.sp.position.y += dt * 0.4;
+    b.sp.material.opacity = Math.max(0, 1 - (b.t - 2) / 2);
+    if (b.t > 4) { scene.remove(b.sp); bubbles.splice(i, 1); }
+  }
+
+  renderer.render(scene, cam);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>

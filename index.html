@@ -648,7 +648,7 @@ document.getElementById("bLantern").onclick = () => { spawnLantern(player.x - Ma
 document.getElementById("bFirework").onclick = () => { spawnFirework(player.x + (Math.random() - 0.5) * 10, player.z - 8 + (Math.random() - 0.5) * 6, true); showToast("Fireworks! 🎆"); };
 document.getElementById("bHeart").onclick = () => { spawnHearts(player.x - Math.sin(player.yaw) * 2, player.z - Math.cos(player.yaw) * 2, true); showToast("Sending love ❤️"); };
 
-// --- PeerJS 2-Player Multiplayer + Voice Chat ---
+// --- PeerJS 2-Player Multiplayer + Voice Chat (Updated with STUN/TURN & Error Handling) ---
 let peer = null, conn = null, roomId = null;
 let localStream = null, voiceCall = null, micOn = false;
 const bMic = document.getElementById("bMic");
@@ -715,15 +715,63 @@ function setupConn(c) {
     else if (d.type === "chat") { showToast("Partner: " + d.msg); spawnBubble(d.msg, partner.position.x, partner.position.y + 2.1, partner.position.z); }
   });
   conn.on("close", () => { setConnUI(false, "Partner left"); conn = null; if (boat.driverId && boat.driverId !== myId) boat.driverId = null; });
-}
-function initPeer(joinId) {
-  if (peer || typeof Peer === "undefined") return;
-  peer = new Peer(joinId ? undefined : "val-" + Math.random().toString(36).slice(2, 7));
-  peer.on("open", id => {
-    if (joinId) { statusEl.textContent = "Connecting..."; setupConn(peer.connect(joinId, { reliable: true })); }
-    else { roomId = id; inviteUrlEl.value = shareUrl(id); inviteStateEl.textContent = "Link copy karke bhej do:"; statusEl.textContent = "Waiting..."; }
+  conn.on("error", err => {
+    console.error("Conn Error:", err);
+    statusEl.textContent = "Conn Error";
+    showToast("Connection drop ho gaya ⚠️");
   });
-  peer.on("connection", c => setupConn(c));
+}
+
+function initPeer(joinId) {
+  if (peer || typeof Peer === "undefined") {
+    if (typeof Peer === "undefined") statusEl.textContent = "PeerJS load nahi hua";
+    return;
+  }
+
+  peer = new Peer(joinId ? undefined : "val-" + Math.random().toString(36).slice(2, 7), {
+    debug: 2,
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        {
+          urls: "turn:openrelay.metered.ca:80",
+          username: "openrelayproject",
+          credential: "openrelayproject"
+        },
+        {
+          urls: "turn:openrelay.metered.ca:443",
+          username: "openrelayproject",
+          credential: "openrelayproject"
+        }
+      ]
+    }
+  });
+
+  peer.on("open", id => {
+    if (joinId) {
+      statusEl.textContent = "Connecting...";
+      const c = peer.connect(joinId, { reliable: true });
+      setupConn(c);
+
+      setTimeout(() => {
+        if (!conn || !conn.open) {
+          statusEl.textContent = "Failed - Retry";
+          showToast("Host online nahi hai ya network block hai ⚠️");
+        }
+      }, 12000);
+    } else {
+      roomId = id;
+      inviteUrlEl.value = shareUrl(id);
+      inviteStateEl.textContent = "Link copy karke bhej do:";
+      statusEl.textContent = "Waiting...";
+    }
+  });
+
+  peer.on("connection", c => {
+    setupConn(c);
+  });
+
   peer.on("call", async call => {
     const stream = await startMic();
     if (!stream) return;
@@ -731,6 +779,17 @@ function initPeer(joinId) {
     call.answer(stream);
     attachCall(call);
     showToast("Partner connected on voice! 🎧");
+  });
+
+  peer.on("error", err => {
+    console.error("PeerJS Error:", err);
+    if (err.type === "peer-unavailable") {
+      statusEl.textContent = "Room closed";
+      showToast("Ye link expire ho gaya, naya link banao ❌");
+    } else {
+      statusEl.textContent = "Conn Error";
+      showToast("Error: " + err.type);
+    }
   });
 }
 if (params.get("room")) initPeer(params.get("room"));

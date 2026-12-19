@@ -62,7 +62,9 @@ button.on{background:rgba(101,163,13,0.85);border-color:#bef264}
 #mini.big{transform:scale(1.9)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script>window.Peer||document.write('<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"><\/script>')</script>
+<script>window.Peer||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"><\/script>')</script>
 </head>
 <body>
 
@@ -95,6 +97,8 @@ button.on{background:rgba(101,163,13,0.85);border-color:#bef264}
     <h3>Invite Your Partner 🏕️</h3>
     <p id="inviteState">Room create ho raha hai...</p>
     <input id="inviteUrl" class="linkBox" readonly value="Generating link...">
+    <p style="margin:2px 0 6px">Ya dost ka room code/link yahan daalo:</p>
+    <div class="row" style="margin-bottom:12px"><input id="joinCode" class="linkBox" placeholder="val-xxxxx" style="width:62%;margin:0"><button id="bJoin" class="btnGreen">Join</button></div>
     <div class="row">
       <button id="bCopy" class="btnGold">📋 Copy Link</button>
       <button id="bWA" class="btnGreen">💬 WhatsApp</button>
@@ -919,7 +923,7 @@ const dotEl = document.getElementById("dot"), statusEl = document.getElementById
 const modal = document.getElementById("inviteModal"), inviteUrlEl = document.getElementById("inviteUrl"), inviteStateEl = document.getElementById("inviteState");
 const params = new URLSearchParams(location.search);
 
-function shareUrl(id) { return location.origin + location.pathname + "?room=" + id; }
+function shareUrl(id) { return location.href.split("?")[0].split("#")[0] + "?room=" + id; }
 function setConnUI(ok, txt) { dotEl.classList.toggle("on", ok); statusEl.textContent = txt; partner.visible = ok; }
 function setupConn(c) {
   conn = c;
@@ -942,13 +946,33 @@ function setupConn(c) {
   });
   conn.on("close", () => { if (vCall) { try { vCall.close(); } catch (e) {} vCall = null; } if (vRemote) { vEl = null; vRemote = false; scrMat.map = scrMat.userData.tex0; scrMat.needsUpdate = true; scrMesh.scale.set(1, 1, 1); } setConnUI(false, "Partner left"); conn = null; if (boat.driverId && boat.driverId !== myId) boat.driverId = null; });
 }
+const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }, { urls: "stun:global.stun.twilio.com:3478" },
+  { urls: ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443", "turn:openrelay.metered.ca:443?transport=tcp"], username: "openrelayproject", credential: "openrelayproject" }] };
+function peerFail(msg) { statusEl.textContent = "Offline"; inviteStateEl.textContent = msg; showToast(msg); if (peer) { try { peer.destroy(); } catch (e) {} peer = null; } }
 function initPeer(joinId) {
-  if (peer || typeof Peer === "undefined") return;
-  peer = new Peer(joinId ? undefined : "val-" + Math.random().toString(36).slice(2, 7));
+  if (peer) return;
+  if (typeof Peer === "undefined") { peerFail("PeerJS load nahi hua. Internet/VPN check karke page reload karo."); return; }
+  let opened = false;
+  peer = new Peer(joinId ? undefined : "val-" + Math.random().toString(36).slice(2, 7), { config: ICE, debug: 0 });
+  const to = setTimeout(() => { if (!opened) peerFail("Server se connect nahi ho paa raha. Net check karo, phir Invite dobara dabao."); }, 12000);
   peer.on("open", id => {
-    if (joinId) { statusEl.textContent = "Connecting..."; setupConn(peer.connect(joinId, { reliable: true })); }
-    else { roomId = id; inviteUrlEl.value = shareUrl(id); inviteStateEl.textContent = "Link copy karke bhej do:"; statusEl.textContent = "Waiting..."; }
+    opened = true; clearTimeout(to);
+    if (joinId) {
+      statusEl.textContent = "Connecting..."; setupConn(peer.connect(joinId, { reliable: true }));
+      setTimeout(() => { if (!(conn && conn.open)) { statusEl.textContent = "Join failed"; showToast("Room nahi mila ya host offline hai"); } }, 15000);
+    } else {
+      roomId = id; inviteUrlEl.value = shareUrl(id);
+      inviteStateEl.textContent = "Room code: " + id + (location.protocol === "file:" ? " (local file hai: dost ko bhi yahi file bhejo aur code se join karao)" : " (link ya code bhejo)");
+      statusEl.textContent = "Waiting...";
+    }
   });
+  peer.on("error", e => {
+    clearTimeout(to);
+    if (e.type === "unavailable-id") { try { peer.destroy(); } catch (x) {} peer = null; initPeer(joinId); return; }
+    if (e.type === "peer-unavailable") { peerFail("Room nahi mila. Code/link check karo ya host ko online karo."); return; }
+    if (!opened || ["network", "server-error", "socket-error", "socket-closed"].includes(e.type)) peerFail("Connection error (" + e.type + "). Net/VPN check karke dobara try karo.");
+  });
+  peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) {} });
   peer.on("connection", c => setupConn(c));
   peer.on("call", async call => {
     if (call.metadata && call.metadata.kind === "movie") {
@@ -973,6 +997,12 @@ if (params.get("room")) initPeer(params.get("room"));
 
 document.getElementById("bInvite").onclick = () => { modal.classList.add("open"); if (roomId) inviteUrlEl.value = shareUrl(roomId); else if (!params.get("room")) initPeer(null); };
 document.getElementById("bClose").onclick = () => modal.classList.remove("open");
+document.getElementById("bJoin").onclick = () => {
+  const raw = document.getElementById("joinCode").value.trim(); if (!raw) { showToast("Pehle code daalo"); return; }
+  const m = raw.match(/room=([\w-]+)/), id = m ? m[1] : raw;
+  if (peer) { try { peer.destroy(); } catch (e) {} peer = null; conn = null; roomId = null; }
+  inviteStateEl.textContent = "Join ho raha hai..."; initPeer(id);
+};
 document.getElementById("bCopy").onclick = () => {
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(inviteUrlEl.value).then(() => showToast("Copied! ✅"));
   else { inviteUrlEl.select(); document.execCommand("copy"); showToast("Copied! ✅"); }

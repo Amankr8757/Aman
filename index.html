@@ -106,6 +106,7 @@ button.on{background:rgba(101,163,13,0.85);border-color:#bef264}
 <div class="rightDock">
   <div class="gameActions">
     <button id="bAct" class="bigBtn" style="display:none;background:rgba(244,114,156,0.55)"></button>
+    <span id="seekBox" style="display:none;gap:6px"><button id="bSb" class="bigBtn">⏪ 10s</button><button id="bSf" class="bigBtn">10s ⏩</button></span>
     <button id="bSit" class="bigBtn sit" style="display:none">🪑 Sit</button>
     <button id="bDance" class="bigBtn dance">💃 Dance</button>
     <button id="bThrow" class="bigBtn">✨ Toss</button>
@@ -130,8 +131,8 @@ const T = THREE;
 const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || innerWidth < 800;
 
 // --- Scene Setup ---
-const renderer = new T.WebGLRenderer({ antialias: !isMobile, powerPreference: "high-performance" });
-renderer.setPixelRatio(isMobile ? Math.min(devicePixelRatio, 1.0) : Math.min(devicePixelRatio, 1.5));
+const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 document.body.prepend(renderer.domElement);
 const dom = renderer.domElement;
 
@@ -140,12 +141,12 @@ const cam = new T.PerspectiveCamera(62, 1, 0.1, 420);
 cam.rotation.order = "YXZ";
 scene.add(cam);
 
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = isMobile ? T.PCFShadowMap : T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 const hemi = new T.HemisphereLight(0xbfe0ff, 0x6a9a4a, 1.0);
 const sun = new T.DirectionalLight(0xfff1d0, 1.35);
 sun.position.set(-30, 48, -25);
 sun.castShadow = true; sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
-Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 150 });
+Object.assign(sun.shadow.camera, { left: isMobile ? -28 : -34, right: isMobile ? 28 : 34, top: isMobile ? 28 : 34, bottom: isMobile ? -28 : -34, near: 1, far: 150 });
 sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.04;
 scene.add(hemi, sun, sun.target);
 
@@ -287,7 +288,7 @@ const waterMesh = new T.Mesh(waterGeo, waterMat); waterMesh.position.set(LAKE_X,
 
 // --- Instanced 3D Grass Tufts ---
 {
-  const count = isMobile ? 2400 : 4600;
+  const count = isMobile ? 1800 : 4600;
   const bladeGeo = new T.ConeGeometry(0.08, 0.52, 3);
   bladeGeo.translate(0, 0.26, 0);
   const grassMesh = new T.InstancedMesh(bladeGeo, new T.MeshLambertMaterial({ color: 0xffffff }), count);
@@ -336,21 +337,21 @@ function inst(geo, list, fn) {
   list.forEach((p, i) => { dm.rotation.set(0, 0, 0); fn(dm, c, p, i); dm.updateMatrix(); m.setMatrixAt(i, dm.matrix); m.setColorAt(i, c); });
   m.frustumCulled = false; scene.add(m); return m;
 }
-const pines = scatter(isMobile ? 100 : 170, 7, 80, 0.4, 9, 0.5);
+const pines = scatter(isMobile ? 70 : 170, 7, 80, 0.4, 9, 0.5);
 inst(new T.CylinderGeometry(0.14, 0.22, 1.3, 5), pines, (d, c, p) => { d.position.set(p.x, p.h + 0.55 * p.s, p.z); d.scale.setScalar(p.s); c.set(0x7a4a2c); });
 [[1.35, 1.5, 1.5], [1.1, 1.35, 2.3], [0.82, 1.2, 3.0], [0.5, 1.0, 3.7]].forEach(([r, h, y], ti) =>
   inst(new T.ConeGeometry(r, h, 7), pines, (d, c, p) => { d.position.set(p.x, p.h + y * p.s, p.z); d.rotation.y = p.rot + ti; d.scale.setScalar(p.s); c.setHSL(0.25 + p.v * 0.05, 0.65, 0.34 + ti * 0.045 + p.v * 0.05); }));
-const leafy = scatter(isMobile ? 26 : 48, 6, 78, 0.4, 6, 0.5);
+const leafy = scatter(isMobile ? 18 : 48, 6, 78, 0.4, 6, 0.5);
 inst(new T.CylinderGeometry(0.12, 0.2, 1.6, 5), leafy, (d, c, p) => { d.position.set(p.x, p.h + 0.7 * p.s, p.z); d.scale.setScalar(p.s); c.set(0x8a5a3a); });
 inst(new T.IcosahedronGeometry(1.15, 0), leafy, (d, c, p) => { d.position.set(p.x, p.h + 2.2 * p.s, p.z); d.rotation.y = p.rot; d.scale.setScalar(p.s); c.setHSL(0.21 + p.v * 0.06, 0.7, 0.45); });
 inst(new T.IcosahedronGeometry(0.8, 0), leafy, (d, c, p) => { d.position.set(p.x + 0.5 * p.s, p.h + 2.9 * p.s, p.z + 0.2 * p.s); d.scale.setScalar(p.s); c.setHSL(0.24 + p.v * 0.05, 0.7, 0.52); });
-const rocks = scatter(60, 9, 80, -0.1, 12, 1.0);
+const rocks = scatter(isMobile ? 40 : 60, 9, 80, -0.1, 12, 1.0);
 inst(new T.DodecahedronGeometry(1, 0), rocks, (d, c, p) => { const k = p.s * (0.7 + p.v * 1.1); d.position.set(p.x, p.h + 0.2 * k, p.z); d.rotation.set(p.v * 2, p.rot, 0); d.scale.set(1.25 * k, 0.75 * k, k); c.setRGB(0.55 + p.v * 0.12, 0.6 + p.v * 0.1, 0.62 + p.v * 0.1); });
 const reeds = [];
 for (let i = 0; i < 130; i++) { const a = R() * 6.283, r = 15.6 + R() * 2.4, x = LAKE_X + Math.cos(a) * r, z = LAKE_Z + Math.sin(a) * r; if (getTerrainHeight(x, z) > -0.4 && (x < -9.5 || x > -5.5 || z < 4)) reeds.push({ x, z, h: getTerrainHeight(x, z), s: 0.8 + R() * 0.9, rot: R() * 6.28, v: R() }); }
 inst(new T.ConeGeometry(0.07, 1.2, 3), reeds, (d, c, p) => { d.position.set(p.x, p.h + 0.55 * p.s, p.z); d.rotation.set((p.v - 0.5) * 0.3, p.rot, 0); d.scale.set(1, p.s, 1); c.setHSL(0.26 + p.v * 0.04, 0.75, 0.42); });
 const flowers = [];
-for (let i = 0; i < 280; i++) { const x = (R() - 0.5) * 170, z = (R() - 0.5) * 170, h = getTerrainHeight(x, z); if (h > 0.2 && h < 4 && Math.hypot(x, z) < 84) flowers.push({ x, z, h, v: R() }); }
+for (let i = 0; i < (isMobile ? 170 : 280); i++) { const x = (R() - 0.5) * 170, z = (R() - 0.5) * 170, h = getTerrainHeight(x, z); if (h > 0.2 && h < 4 && Math.hypot(x, z) < 84) flowers.push({ x, z, h, v: R() }); }
 inst(new T.IcosahedronGeometry(0.1, 0), flowers, (d, c, p) => { d.position.set(p.x, p.h + 0.18, p.z); c.set([0xff8fb1, 0xffe066, 0xffffff, 0xc59bff][Math.floor(p.v * 4)]); });
 
 const winMat = new T.MeshStandardMaterial({ color: 0xffe9a8, emissive: 0xffc860, emissiveIntensity: 0.1, flatShading: true });
@@ -377,9 +378,10 @@ function makeCabin(x, z, rot) {
 }
 makeCabin(-20, 11, 0.5); makeCabin(-24.5, 16.5, 0.2); makeCabin(18, 12, -0.6);
 
+const MN = isMobile ? 14 : 22;
 const mtnMat = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });
-for (let i = 0; i < 22; i++) {
-  const a = (i / 22) * 6.283 + R() * 0.2, r = 108 + R() * 32, H = 30 + R() * 34, B = 20 + R() * 14;
+for (let i = 0; i < MN; i++) {
+  const a = (i / MN) * 6.283 + R() * 0.2, r = 108 + R() * 32, H = 30 + R() * 34, B = 20 + R() * 14;
   const g = new T.ConeGeometry(B, H, 5 + Math.floor(R() * 3), 4, true), p = g.attributes.position, col = new Float32Array(p.count * 3);
   for (let k = 0; k < p.count; k++) {
     const x = p.getX(k), y = p.getY(k), z = p.getZ(k), n = Math.sin(x * 1.7 + z * 2.3 + i) * Math.cos(z * 1.3 - x * 0.9 + y * 0.4), q = (y + H / 2) / H, j = (1 - q) * B * 0.18 * n;
@@ -499,7 +501,7 @@ const STATIC_SEATS = [...campSeats, ...summitSeats, ...swingSeats];
 
 // Clouds
 const clouds = [], cloudMat = new T.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, flatShading: true });
-for (let i = 0; i < 18; i++) {
+for (let i = 0; i < (isMobile ? 8 : 18); i++) {
   const c = new T.Mesh(new T.IcosahedronGeometry(3.2 + Math.random() * 3.5, 1), cloudMat);
   c.scale.set(2.2, 0.52, 1.2);
   c.position.set((Math.random() - 0.5) * 260, 22 + Math.random() * 12, (Math.random() - 0.5) * 240);
@@ -631,8 +633,8 @@ function setPartnerLook(i) { const n = mkAv(i); n.position.copy(partner.position
 let tp = true;
 
 // --- Date Spots ---
-const spotAnim = [], SPOTS = []; let frame = 0, nearSpot = null, movieOn = false, partyOn = false, fishing = false, drawScr = () => {}, scrMat = null, vEl = null, vRemote = false, vCall = null;
-const bAct = document.getElementById("bAct");
+const spotAnim = [], SPOTS = []; let frame = 0, nearSpot = null, movieOn = false, partyOn = false, fishing = false, drawScr = () => {}, scrMat = null, vEl = null, vRemote = false, vCall = null, scrMesh = null;
+const bAct = document.getElementById("bAct"), seekBox = document.getElementById("seekBox");
 const gmax = (x, z, r) => Math.max(getTerrainHeight(x, z), getTerrainHeight(x + r, z), getTerrainHeight(x - r, z), getTerrainHeight(x, z + r), getTerrainHeight(x, z - r));
 const sm = (c, e) => new T.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9, emissive: e || 0 });
 const put = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); scene.add(m); return m; };
@@ -663,11 +665,11 @@ const addStars = n => { score += n; scoreEl.textContent = score; if (conn && con
     tex.needsUpdate = true;
   };
   drawScr(0);
-  scrMat = new T.MeshBasicMaterial({ map: tex }); const scr = put(new T.PlaneGeometry(10, 5.6), scrMat, cx, gy + 4.2, cz); scr.rotation.y = Math.PI;
+  scrMat = new T.MeshBasicMaterial({ map: tex }); scrMat.userData.tex0 = tex; const scr = put(new T.PlaneGeometry(10, 5.6), scrMat, cx, gy + 4.2, cz); scrMesh = scr; scr.rotation.y = Math.PI;
   put(new T.BoxGeometry(10.6, 6.2, 0.3), sm(0x2b2b33), cx, gy + 4.2, cz + 0.22);
   for (const s of [-4, 4]) put(new T.CylinderGeometry(0.15, 0.2, 5, 6), woodMat, cx + s, gy + 2, cz + 0.3);
   [[-1.6, 0xff9fc3], [1.6, 0x9ad1ff], [0, 0xffd166]].forEach(([x, col], i) => { put(new T.IcosahedronGeometry(0.7, 0), sm(col), cx + x, gy + 0.4, 41 + (i === 2 ? 1.2 : 0)).scale.y = 0.6; STATIC_SEATS.push({ x: cx + x, z: 41 + (i === 2 ? 1.2 : 0), yaw: Math.PI, name: "Cinema Beanbag" }); });
-  spotAnim.push(t => { if (movieOn && frame % 3 === 0) drawScr(t); });
+  spotAnim.push(t => { if (movieOn && !vEl && frame % 3 === 0) drawScr(t); });
 }
 { // star gazing telescope
   const sx = -44, sz = 24, gy = gmax(sx, sz, 1.5);
@@ -708,23 +710,39 @@ SPOTS.push(
   { n: "Wishing Tree", e: "🌸", x: 30, z: -30, r: 4, b: "🌸 Wish", fn: () => { spawnHearts(30, -28, true); spawnLantern(29, -27, true); spawnLantern(31, -27, true); addStars(2); showToast("Wish made 🌸 +2⭐"); } }
 );
 bAct.onclick = () => nearSpot && nearSpot.fn();
-function showVideo(el) { vEl = el; const vt = new T.VideoTexture(el); vt.minFilter = T.LinearFilter; scrMat.map = vt; scrMat.needsUpdate = true; }
+function showVideo(el) {
+  if (scrMat.map && scrMat.map.isVideoTexture) scrMat.map.dispose();
+  vEl = el; const vt = new T.VideoTexture(el); vt.minFilter = T.LinearFilter; vt.generateMipmaps = false; scrMat.map = vt; scrMat.needsUpdate = true;
+  const fit = () => { if (!el.videoWidth) return; const a = el.videoWidth / el.videoHeight, w = Math.min(10, 5.6 * a); scrMesh.scale.set(w / 10, (w / a) / 5.6, 1); };
+  el.addEventListener("loadedmetadata", fit); el.addEventListener("resize", fit); fit();
+}
 function shareMovie() {
   if (!vEl || vRemote || vCall || !peer || !conn || !conn.open) return;
   const st = vEl.captureStream ? vEl.captureStream() : vEl.mozCaptureStream ? vEl.mozCaptureStream() : null;
   if (!st) { showToast("This browser can't stream video. Host with Chrome/Edge/Firefox"); return; }
-  vCall = peer.call(conn.peer, st, { metadata: { kind: "movie" } }); vCall.on("close", () => { vCall = null; });
+  if (!st.getVideoTracks().length) return;
+  st.getVideoTracks().forEach(t => { t.contentHint = "motion"; });
+  vCall = peer.call(conn.peer, st, { metadata: { kind: "movie" }, sdpTransform: s => s.replace(/(a=mid:video\r\n)/g, "$1b=AS:3000\r\n") });
+  vCall.on("close", () => { vCall = null; });
 }
+function seek(dl, sync) {
+  if (vEl && !vRemote) { vEl.currentTime = Math.max(0, vEl.currentTime + dl); showToast((dl > 0 ? "⏩ " : "⏪ ") + Math.floor(vEl.currentTime / 60) + ":" + String(Math.floor(vEl.currentTime % 60)).padStart(2, "0")); }
+  else if (sync && conn && conn.open) conn.send({ type: "seek", d: dl });
+}
+document.getElementById("bSb").onclick = () => seek(-10, true);
+document.getElementById("bSf").onclick = () => seek(10, true);
 const vidFile = document.getElementById("vidFile");
 document.getElementById("bVideo").onclick = () => vidFile.click();
 vidFile.onchange = () => {
-  const f = vidFile.files[0]; if (!f) return;
-  const v = document.createElement("video"); v.src = URL.createObjectURL(f); v.playsInline = true; vRemote = false; vCall = null; showVideo(v);
-  v.onplaying = shareMovie; movieOn = true; if (timeMode !== 2) applyTime(2, true);
+  const f = vidFile.files[0]; if (!f) return; vidFile.value = "";
+  if (vEl && !vRemote) vEl.pause(); if (vCall) { try { vCall.close(); } catch (e) {} vCall = null; }
+  const v = document.createElement("video"); v.src = URL.createObjectURL(f); v.playsInline = true; vRemote = false; showVideo(v);
+  v.onplaying = shareMovie; v.onended = () => { movieOn = false; showToast("Movie ended 🎬"); if (conn && conn.open) conn.send({ type: "movie", on: false }); };
+  movieOn = true; if (timeMode !== 2) applyTime(2, true);
   v.play().catch(() => showToast("Tap the Movie button at the cinema to play")); showToast("Movie loaded 🎬 Go to the cinema!");
-  if (conn && conn.open) conn.send({ type: "movie", on: true }); if (conn && conn.open) setTimeout(shareMovie, 800);
+  if (conn && conn.open) { conn.send({ type: "movie", on: true }); setTimeout(shareMovie, 800); }
 };
-spotAnim.push(() => { if (vEl) vEl.volume = Math.max(0, Math.min(1, 1.25 - Math.hypot(player.x, player.z - 46) / 45)); });
+spotAnim.push(() => { if (vEl) { vEl.volume = Math.max(0, Math.min(1, 1.25 - Math.hypot(player.x, player.z - 46) / 45)); if (vEl.readyState >= 2) scrMat.map.needsUpdate = true; } });
 const mini = document.getElementById("mini"), mctx = mini.getContext("2d");
 mini.onclick = () => mini.classList.toggle("big");
 function drawMini() {
@@ -911,6 +929,7 @@ function setupConn(c) {
     else if (d.type === "look") setPartnerLook(d.i);
     else if (d.type === "movie") setMovie(d.on, false);
     else if (d.type === "party") setParty(d.on, false);
+    else if (d.type === "seek") seek(d.d, false);
     else if (d.type === "boat") { boat.x = d.x; boat.z = d.z; boat.yaw = d.yaw; }
     else if (d.type === "boatDriver") { boat.driverId = d.id; if (d.id !== myId) isBoatDriver = false; }
     else if (d.type === "lantern") spawnLantern(d.x, d.z, false);
@@ -921,7 +940,7 @@ function setupConn(c) {
     else if (d.type === "score") { score = d.s; scoreEl.textContent = score; }
     else if (d.type === "chat") { showToast("Partner: " + d.msg); spawnBubble(d.msg, partner.position.x, partner.position.y + 2.1, partner.position.z); }
   });
-  conn.on("close", () => { setConnUI(false, "Partner left"); conn = null; if (boat.driverId && boat.driverId !== myId) boat.driverId = null; });
+  conn.on("close", () => { if (vCall) { try { vCall.close(); } catch (e) {} vCall = null; } if (vRemote) { vEl = null; vRemote = false; scrMat.map = scrMat.userData.tex0; scrMat.needsUpdate = true; scrMesh.scale.set(1, 1, 1); } setConnUI(false, "Partner left"); conn = null; if (boat.driverId && boat.driverId !== myId) boat.driverId = null; });
 }
 function initPeer(joinId) {
   if (peer || typeof Peer === "undefined") return;
@@ -935,6 +954,7 @@ function initPeer(joinId) {
     if (call.metadata && call.metadata.kind === "movie") {
       call.answer();
       call.on("stream", st => {
+        if (vRemote && vEl && vEl.srcObject === st) return;
         const v = document.createElement("video"); v.srcObject = st; v.playsInline = true; vRemote = true; showVideo(v);
         v.play().catch(() => { showToast("Tap anywhere to start movie sound 🔊"); addEventListener("pointerdown", () => v.play(), { once: true }); });
         showToast("Movie streaming from partner 🍿");
@@ -1015,10 +1035,20 @@ addEventListener("resize", resize); resize();
 { const noSh = new Set([skyDome, groundPlane, waterMesh]);
   scene.traverse(o => { if (o.isMesh && !noSh.has(o) && !o.material.transparent) { o.castShadow = o.castShadow || (o !== terrainMesh && !o.userData.noCast); if (o === terrainMesh || o.userData.noCast) o.castShadow = false; o.receiveShadow = true; } }); }
 
+// --- Adaptive quality: keeps 45+ fps by tuning resolution ---
+let prNow = Math.min(devicePixelRatio, 1.5), prMax = Math.min(devicePixelRatio, isMobile ? 2 : 1.5), aFrames = 0, aAcc = 0, aGood = 0, shadowTick = 0;
+function adaptRes(rdt) {
+  if (rdt > 0.25) return; aAcc += rdt; aFrames++; if (aFrames < 40) return;
+  const fps = aFrames / aAcc; aFrames = 0; aAcc = 0;
+  if (fps < 46 && prNow > 0.7) { prNow = Math.max(0.7, prNow - 0.15); prMax = Math.min(prMax, prNow + 0.15); aGood = 0; renderer.setPixelRatio(prNow); resize(); }
+  else if (fps > 57 && prNow < prMax) { if (++aGood >= 5) { prNow = Math.min(prMax, prNow + 0.1); aGood = 0; renderer.setPixelRatio(prNow); resize(); } }
+  else aGood = 0;
+}
+
 // --- Main Loop ---
 let last = performance.now(), netT = 0;
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+  const rawDt = (now - last) / 1000, dt = Math.min(0.05, rawDt); last = now; adaptRes(rawDt); const t = now / 1000;
   { const wp = waterGeo.attributes.position;
     for (let i = 0; i < wp.count; i++) { const x = waterBase[i * 2], z = waterBase[i * 2 + 1]; wp.setY(i, Math.sin(x * 0.6 + t * 1.5) * 0.045 + Math.cos(z * 0.75 + t * 1.2) * 0.045 + Math.sin((x + z) * 1.3 + t * 2.2) * 0.02); }
     wp.needsUpdate = true; }
@@ -1088,7 +1118,7 @@ function loop(now) {
   zoneEl.textContent = getZoneName(player.x, player.z);
   nearSpot = null; if (!player.sitting) for (const sp of SPOTS) if (Math.hypot(player.x - sp.x, player.z - sp.z) < sp.r) nearSpot = sp;
   if (nearSpot) zoneEl.textContent = nearSpot.n;
-  bAct.style.display = nearSpot ? "inline-block" : "none"; if (nearSpot) bAct.textContent = typeof nearSpot.b === "function" ? nearSpot.b() : nearSpot.b;
+  bAct.style.display = nearSpot ? "inline-block" : "none"; seekBox.style.display = nearSpot && nearSpot.n === "Moonlight Cinema" && vEl ? "flex" : "none"; if (nearSpot) bAct.textContent = typeof nearSpot.b === "function" ? nearSpot.b() : nearSpot.b;
   if (!(frame++ % 6)) drawMini(); for (const fn of spotAnim) fn(now / 1000);
 
   let camX = player.x, camZ = player.z, camY = player.y;
@@ -1157,6 +1187,7 @@ function loop(now) {
   for (let i = balls.length - 1; i >= 0; i--) { const b = balls[i]; b.t += dt; b.vy -= 8 * dt; b.m.position.x += b.vx * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt; if (b.t > 2.5) { scene.remove(b.m); balls.splice(i, 1); } }
   for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t += dt; b.sp.position.y += dt * 0.35; b.sp.material.opacity = Math.max(0, 1 - (b.t - 2) / 2); if (b.t > 4) { scene.remove(b.sp); bubbles.splice(i, 1); } }
 
+  if (!isMobile || (shadowTick++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, cam);
   requestAnimationFrame(loop);
 }

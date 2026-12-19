@@ -6,7 +6,7 @@
 <title>Valley Adventure - Cozy Low-Poly Edition</title>
 <style>
 :root{--bg:#1b2416;--fg:#fff;color-scheme:dark}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);overflow:hidden;font:600 12.5px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);overflow:hidden;font:600 12.5px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none;-webkit-touch-callout:none}
 canvas{display:block;width:100vw;height:100dvh}
 
 /* Top HUD */
@@ -87,6 +87,8 @@ button.on{background:rgba(101,163,13,0.85);border-color:#bef264}
   <button id="bTime">🌅 Sunset</button>
   <button id="bSet">⚙️ Settings</button>
   <button id="bSelfie">📸 Selfie</button>
+  <button id="bGal">🖼️ Gallery</button>
+  <button id="bGames">🎮 Games</button>
   <button id="bVideo">🎞️ Video</button><input id="vidFile" type="file" accept="video/*" style="display:none">
   <button id="bView">📷 3rd</button>
   <button id="bLook">👗 Character</button>
@@ -249,6 +251,9 @@ const leafMat3 = new T.MeshStandardMaterial({ map: leafTex, color: 0x6ec23b, rou
 const MAP_SIZE = 230;
 const HXC = -38, HZC = -20, HX1 = -45, HX2 = -31, HZ1 = -25, HZ2 = -15, FY = 0.62, CHX = 40, CHZ = -46;
 const WALLS = [];
+const HSPR = { x: -42, z: -42, y: 0 }; // hot spring
+const DFX = 32.5, DFZ = -12; // dance floor (inside Love Park)
+const SSW = { x: 59.5, z: -8.5, base: 1.12, ang: 0, amp: 0.05 }; // seesaw state (shared clock, 2 seats)
 const LAKE_X = 0, LAKE_Z = -6;
 const gGeo = new T.PlaneGeometry(MAP_SIZE, MAP_SIZE, isMobile ? 70 : 100, isMobile ? 70 : 100);
 gGeo.rotateX(-Math.PI / 2);
@@ -273,6 +278,7 @@ function getTerrainHeight(x, z) {
     if (d < 18) h += (18 - d) * 0.65;
   }
   { const hd = Math.hypot(x - HXC, z - HZC); if (hd < 16) h += (0.6 - h) * (hd < 11 ? 1 : 1 - (hd - 11) / 5); }
+  { const pd = Math.hypot(x - 46, z + 12); if (pd < 31) h += (0.5 - h) * (pd < 26 ? 1 : 1 - (pd - 26) / 5); }
   return Math.max(-0.15, h);
 }
 
@@ -288,7 +294,7 @@ for (let f = 0; f < tpA.count; f += 3) {
   else if (ny < 0.74 || cy > 9.5) c = [0.52 + v * 0.1, 0.57 + v * 0.1, 0.58 + v * 0.1];
   else if (cy < 0.1) c = [0.55 + v * 0.06, 0.72 + v * 0.06, 0.28];
   else c = (Math.sin(cx * 0.07 + 1) * Math.cos(cz * 0.06) > 0.45) ? [0.62 + v * 0.08, 0.74 + v * 0.08, 0.24] : [0.3 + v * 0.08, 0.74 + v * 0.1, 0.16 + v * 0.06];
-  { const cd = Math.hypot(cx - CHX, cz - CHZ); if (cd < 19 && ny > 0.74 && cy < 8) { const w = Math.min(1, (19 - cd) / 5); c = [c[0] + (0.36 + v * 0.06 - c[0]) * w, c[1] + (0.72 + v * 0.05 - c[1]) * w, c[2] + (0.36 + v * 0.06 - c[2]) * w]; } }
+  { const cd = Math.hypot((cx - CHX) / 1.6, (cz - CHZ) / 1.05); if (cd < 19 && ny > 0.74 && cy < 8) { const w = Math.min(1, (19 - cd) / 5); c = [c[0] + (0.36 + v * 0.06 - c[0]) * w, c[1] + (0.72 + v * 0.05 - c[1]) * w, c[2] + (0.36 + v * 0.06 - c[2]) * w]; } }
   for (let k = 0; k < 3; k++) tcA.set(c, (f + k) * 3);
 }
 tg.setAttribute("color", new T.BufferAttribute(tcA, 3));
@@ -323,7 +329,7 @@ function grassTuftGeo() {
 }
 function buildGrass() {
   const tpl = grassTuftGeo(), total = isMobile ? 3600 : 11000, CELL = 36, R0 = 84, step = isMobile ? 1.7 : 1.1, rnd = Math.random;
-  const spots = SPOTS.map(s => ({ x: s.x, z: s.z, r: Math.max(1.8, (s.r || 3) * 0.6) }));
+  const spots = SPOTS.map(s => ({ x: s.x, z: s.z, r: Math.max(1.8, (s.r || 3) * 0.6) })).concat([{ x: 46, z: -12, r: 16.5 }]);
   const hash = new Map(), hk = (cx, cz) => cx * 1000 + cz;
   for (const pts of PATHS) for (const p of pts) { const k = hk(Math.floor(p.x / 2), Math.floor(p.z / 2)); let a = hash.get(k); if (!a) hash.set(k, a = []); a.push(p); }
   const nearPath = (x, z, r) => { const cx = Math.floor(x / 2), cz = Math.floor(z / 2); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = hash.get(hk(cx + i, cz + j)); if (a) for (const p of a) if ((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < r * r) return true; } return false; };
@@ -372,7 +378,7 @@ function buildGrass() {
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const R = mulberry(20260);
 const obst = [];
-const RES = [[46, -12, 9], [-42, -42, 6], [52, 40, 5], [-20, -35, 5], [22, 52, 6], [-14, 28, 3.5], [14, -25, 4], [0, 30, 5], [45, 18, 5], [40, -46, 20], [-38, -20, 13], [10, 24, 5], [0, 43, 9], [-44, 24, 5], [32, 2, 6], [30, -30, 6], [0, 9.5, 5], [-7.5, 9, 6.5], [0, -6, 19.5], [-15, 2, 6.5], [26, 25, 6], [0, 14, 4.5], [-20, 11, 6.5], [-24.5, 16.5, 5.5], [18, 12, 6]];
+const RES = [[46, -12, 29], [-42, -42, 6], [52, 40, 5], [-20, -35, 5], [22, 52, 6], [-14, 28, 3.5], [14, -25, 4], [0, 30, 5], [45, 18, 5], [40, -46, 20], [15, -46, 9], [65, -46, 9], [40, -63, 10], [-38, -20, 13], [10, 24, 5], [0, 43, 9], [-44, 24, 5], [32, 2, 6], [30, -30, 6], [0, 9.5, 5], [-7.5, 9, 6.5], [0, -6, 19.5], [-15, 2, 6.5], [26, 25, 6], [0, 14, 4.5], [-20, 11, 6.5], [-24.5, 16.5, 5.5], [18, 12, 6]];
 function free(x, z) {
   if (Math.hypot(x, z) > 84) return false;
   for (const r of RES) if (Math.hypot(x - r[0], z - r[1]) < r[2]) return false;
@@ -409,7 +415,7 @@ const reeds = [];
 for (let i = 0; i < 130; i++) { const a = R() * 6.283, r = 15.6 + R() * 2.4, x = LAKE_X + Math.cos(a) * r, z = LAKE_Z + Math.sin(a) * r; if (getTerrainHeight(x, z) > -0.4 && (x < -9.5 || x > -5.5 || z < 4)) reeds.push({ x, z, h: getTerrainHeight(x, z), s: 0.8 + R() * 0.9, rot: R() * 6.28, v: R() }); }
 inst(new T.ConeGeometry(0.07, 1.2, 3), reeds, (d, c, p) => { d.position.set(p.x, p.h + 0.55 * p.s, p.z); d.rotation.set((p.v - 0.5) * 0.3, p.rot, 0); d.scale.set(1, p.s, 1); c.setHSL(0.26 + p.v * 0.04, 0.75, 0.42); });
 const flowers = [];
-for (let i = 0; i < (isMobile ? 170 : 280); i++) { const x = (R() - 0.5) * 170, z = (R() - 0.5) * 170, h = getTerrainHeight(x, z); if (h > 0.2 && h < 4 && Math.hypot(x, z) < 84 && Math.hypot(x - HXC, z - HZC) > 10) flowers.push({ x, z, h, v: R() }); }
+for (let i = 0; i < (isMobile ? 170 : 280); i++) { const x = (R() - 0.5) * 170, z = (R() - 0.5) * 170, h = getTerrainHeight(x, z); if (h > 0.2 && h < 4 && Math.hypot(x, z) < 84 && Math.hypot(x - HXC, z - HZC) > 10 && Math.hypot(x - 46, z + 12) > 27) flowers.push({ x, z, h, v: R() }); }
 inst(new T.IcosahedronGeometry(0.1, 0), flowers, (d, c, p) => { d.position.set(p.x, p.h + 0.18, p.z); c.set([0xff8fb1, 0xffe066, 0xffffff, 0xc59bff][Math.floor(p.v * 4)]); });
 
 const winMat = new T.MeshStandardMaterial({ color: 0xffe9a8, emissive: 0xffc860, emissiveIntensity: 0.1, flatShading: true });
@@ -600,6 +606,7 @@ swingPlank.position.set(0, -SW_L, 0); swingRopeGroup.add(swingPlank);
 for (const cx2 of [-0.9, 0.9]) { const cu = new T.Mesh(new T.BoxGeometry(0.95, 0.08, 0.6), new T.MeshStandardMaterial({ color: 0xff9fc3, flatShading: true })); cu.position.set(cx2, -SW_L + 0.11, 0); swingRopeGroup.add(cu); }
 swingPivot.add(swingRopeGroup);
 scene.add(swingPivot);
+const swingSets = [{ bx: swingBaseX, bz: swingBaseZ, by: swingBaseY, L: SW_L, rope: swingRopeGroup, ph: 0, ang: 0 }];
 
 const swingSeats = [
   { x: swingBaseX - 0.9, z: swingBaseZ, yaw: 0, name: "Swing Left", isSwing: true },
@@ -665,6 +672,7 @@ function getZoneName(x, z) {
   if (Math.hypot(x, z - 9.5) < 7) return "Campfire Circle";
   if (Math.hypot(x + 7.5, z - 6.5) < 6) return "Lakeside Pier & Boat";
   if (Math.hypot(x - 26, z - 25) < 8) return "Summit Viewpoint";
+  if (x > 26 && x < 66 && z > -28 && z < 4) return "Love Park 🌳";
   if (Math.hypot(x + 15, z - 2) < 6) return "Double Tree Swing";
   return "Mountain Valley";
 }
@@ -844,6 +852,7 @@ const ACT_POSE = {
   toss: t => ({ aL: 0.3, aR: 1.0 + Math.sin(t * 5) * 1.0 }),
   selfie: t => ({ aL: 2.8 + Math.sin(t * 4) * 0.1, aR: 1.7, prop: "phone" }),
   kite: t => ({ aL: 0.3, aR: 2.4, rz: Math.sin(t * 2) * 0.05 }),
+  bath: t => ({ aL: 1.3, aR: 1.3 + Math.sin(t) * 0.04, bob: Math.sin(t * 1.5) * 0.02 }),
   relax: t => ({ aL: 0.5, aR: 0.5 + Math.sin(t) * 0.05, bob: Math.sin(t * 1.5) * 0.02 })
 };
 function animAvatar(av, mv, t, mode, dt, sitF) {
@@ -913,12 +922,12 @@ const addStars = n => { sfx("sparkle"); score += n; scoreEl.textContent = score;
   STATIC_SEATS.push({ x: sx + 1.9, z: sz, yaw: Math.PI / 2, name: "Star Bench" }, { x: sx + 2.9, z: sz, yaw: Math.PI / 2, name: "Star Bench" });
 }
 { // dance floor with disco ball
-  const fx = 32, fz = 2, gy = gmax(fx, fz, 4.2) + 0.06;
+  const fx = DFX, fz = DFZ, gy = gmax(fx, fz, 5) - 0.01;
   const ft = mkTex(256, (c, s) => { const cl = ["#ff5d8f", "#5db8ff", "#ffd166", "#a78bfa"]; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { c.fillStyle = cl[(i + j * 2) % 4]; c.fillRect(i * 64, j * 64, 64, 64); } });
   const fm = new T.MeshStandardMaterial({ map: ft, emissive: 0xffffff, emissiveMap: ft, emissiveIntensity: 0.12, flatShading: true });
-  put(new T.CylinderGeometry(4.2, 4.2, 0.12, 16), fm, fx, gy, fz);
+  put(new T.CylinderGeometry(4.6, 4.6, 0.12, 22), fm, fx, gy, fz);
   const ball = put(new T.IcosahedronGeometry(0.5, 1), new T.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.9, roughness: 0.2, flatShading: true, emissive: 0x333333 }), fx, gy + 4.2, fz);
-  for (let i = 0; i < 6; i++) { const a = i * 1.047, x = fx + Math.cos(a) * 4.4, z = fz + Math.sin(a) * 4.4; put(new T.CylinderGeometry(0.06, 0.07, 3.2, 5), woodMat, x, gy + 1.5, z); put(new T.SphereGeometry(0.15, 8, 8), sm(0xffe9a8, 0xffc860), x, gy + 3.1, z); }
+  for (let i = 0; i < 6; i++) { const a = i * 1.047, x = fx + Math.cos(a) * 4.9, z = fz + Math.sin(a) * 4.9; put(new T.CylinderGeometry(0.06, 0.07, 3.2, 5), woodMat, x, gy + 1.5, z); put(new T.SphereGeometry(0.15, 8, 8), sm(0xffe9a8, 0xffc860), x, gy + 3.1, z); }
   spotAnim.push(t => { ball.rotation.y = t * (partyOn ? 3 : 0.4); fm.emissiveIntensity = partyOn ? 0.5 + 0.4 * Math.sin(t * 8) : 0.12; });
 }
 { // wishing tree
@@ -930,7 +939,7 @@ const addStars = n => { sfx("sparkle"); score += n; scoreEl.textContent = score;
 function setMovie(on, sync) { movieOn = on; if (vEl && !vRemote) { if (on) vEl.play().catch(() => {}); else vEl.pause(); } if (on && timeMode !== 2) applyTime(2, sync); drawScr(0); showToast(on ? "Movie night started 🍿" : "Movie stopped"); if (sync && conn && conn.open) conn.send({ type: "movie", on }); }
 function setParty(on, sync) {
   partyOn = on;
-  if (on) { if (!musicOn) document.getElementById("bMusic").click(); for (let i = 0; i < 3; i++) spawnFirework(32 + (i - 1) * 5, 2, sync); }
+  if (on) { startAny(); for (let i = 0; i < 3; i++) spawnFirework(DFX + (i - 1) * 5, DFZ, sync); }
   if (sync) { player.dancing = on; document.getElementById("bDance").classList.toggle("on", on); }
   showToast(on ? "Party time! 🪩💃" : "Party over"); if (sync && conn && conn.open) conn.send({ type: "party", on });
 }
@@ -940,7 +949,7 @@ SPOTS.push(
   { n: "Picnic Date", e: "🧺", x: 10, z: 24, r: 3.5, b: "🧺 Picnic", fn: () => { spawnHearts(10, 24, true); spawnLantern(10, 22, true); addStars(1); showToast("Picnic date! Cheers 🥂"); } },
   { n: "Moonlight Cinema", e: "🎬", x: 0, z: 42, r: 7, b: () => vEl ? (movieOn ? "⏸ Pause" : "▶ Play") : (movieOn ? "⏹ Stop" : "🎬 Movie"), fn: () => setMovie(!movieOn, true) },
   { n: "Star Gazing Hill", e: "🔭", x: -44, z: 24, r: 4, b: "🔭 Stars", fn: () => { applyTime(2, true); for (let i = 0; i < 4; i++) spawnLantern(-45.5 + i, 24 + Math.random() * 3, true); addStars(1); showToast("Make a wish upon a star ✨"); } },
-  { n: "Dance Floor", e: "🪩", x: 32, z: 2, r: 5, b: () => partyOn ? "⏹ Party" : "🪩 Party", fn: () => setParty(!partyOn, true) },
+  { n: "Dance Floor", e: "🪩", x: DFX, z: DFZ, r: 6, b: () => partyOn ? "⏹ Party" : "🪩 Party", fn: () => setParty(!partyOn, true) },
   { n: "Wishing Tree", e: "🌸", x: 30, z: -30, r: 4, b: "🌸 Wish", fn: () => { spawnHearts(30, -28, true); spawnLantern(29, -27, true); spawnLantern(31, -27, true); addStars(2); showToast("Wish made 🌸 +2⭐"); } }
 );
 bAct.onclick = () => nearSpot && nearSpot.fn();
@@ -1045,7 +1054,7 @@ const flashEl = document.createElement("div"); flashEl.style.cssText = "position
 function takeShot() {
   if (player.wheelCar >= 0) player.yaw = Math.PI; else if (player.cartSlot >= 0) player.yaw = cart.yaw;
   const wasTp = tp; tp = true; selfieUntil = curT + 2.4; doAct(SELFIE_ID); showToast("Smile! 📸");
-  setTimeout(() => { shotReq = true; flashEl.style.opacity = 1; setTimeout(() => { flashEl.style.opacity = 0; showToast("Photo saved to downloads 📸"); }, 150); }, 1000);
+  setTimeout(() => { shotReq = true; flashEl.style.opacity = 1; setTimeout(() => { flashEl.style.opacity = 0; showToast(window.GAL && GAL.autoDl ? "Photo gallery + downloads me save 📸" : "Photo gallery me save ho gayi 📸 (🖼️ Gallery)"); }, 150); }, 1000);
   setTimeout(() => { tp = wasTp; }, 1800);
 }
 {
@@ -1090,7 +1099,7 @@ function takeShot() {
     { const on = wLight.intensity > 0.01 || timeMode > 0; if (wLight.visible !== on) wLight.visible = on; }
   });
   // Hot spring
-  const hx = -42, hz = -42, hg = gmax(hx, hz, 3.5);
+  const hx = -42, hz = -42, hg = gmax(hx, hz, 3.5); HSPR.y = hg;
   put(new T.CylinderGeometry(3.2, 3.4, 0.5, 14), sm(0x8d979a), hx, hg + 0.1, hz);
   put(new T.CylinderGeometry(2.9, 2.9, 0.1, 14), new T.MeshStandardMaterial({ color: 0x7fe3e8, emissive: 0x1b6f78, transparent: true, opacity: 0.85, flatShading: true }), hx, hg + 0.36, hz);
   for (let i = 0; i < 10; i++) { const a = i * 0.628; put(new T.DodecahedronGeometry(0.55, 0), sm(0x9aa5a8), hx + Math.cos(a) * 3.5, hg + 0.35, hz + Math.sin(a) * 3.5).scale.set(1, 0.8, 1); }
@@ -1146,19 +1155,29 @@ function takeShot() {
   put(new T.CylinderGeometry(1.6, 1.6, 0.15, 10), sm(0x6b6f76), wx, wg + 0.08, wz);
   for (let i = 0; i < 3; i++) put(new T.CylinderGeometry(0.16, 0.16, 1.2, 6), sm([0xff5d8f, 0xffd166, 0x5db8ff][i]), wx - 0.6 + i * 0.6, wg + 0.7, wz);
   // Cherry biome (Sakura Grove)
-  const N = isMobile ? 24 : 40, ch = [];
-  for (let i = 0; i < N * 8 && ch.length < N; i++) { const a = R() * 6.283, r = 4.5 + R() * 14, x = CHX + Math.cos(a) * r, z = CHZ + Math.sin(a) * r, h = getTerrainHeight(x, z); if (h < 0.2 || h > 6 || ch.some(c => Math.hypot(c.x - x, c.z - z) < 3.2)) continue; ch.push({ x, z, h, s: 0.9 + R() * 0.7, rot: R() * 6.28, v: R() }); obst.push({ x, z, r: 0.7 }); }
+  const N = isMobile ? 62 : 120, ch = [];
+  for (let i = 0; i < N * 10 && ch.length < N; i++) { const a = R() * 6.283, r = 0.16 + 0.84 * Math.sqrt(R()), x = CHX + Math.cos(a) * r * 30, z = CHZ + Math.sin(a) * r * 20, h = getTerrainHeight(x, z); if (h < 0.2 || h > 6 || (x > 22 && x < 70 && z > -31 && z < 8) || (Math.abs(x - CHX) < 3.6 && z > -49) || Math.hypot(x - CHX, z - CHZ) < 5 || Math.hypot(x - 30, z + 30) < 4 || Math.hypot(x - 14, z + 25) < 5 || ch.some(c => Math.hypot(c.x - x, c.z - z) < 3.4)) continue; ch.push({ x, z, h, s: 0.9 + R() * 0.7, rot: R() * 6.28, v: R() }); obst.push({ x, z, r: 0.7 }); }
   inst(new T.CylinderGeometry(0.16, 0.28, 2.6, 6), ch, (dm2, c, q) => { dm2.position.set(q.x, q.h + 1.1 * q.s, q.z); dm2.scale.setScalar(q.s); c.set(0x6b4a3a); });
   [[0, 3.1, 0, 1.9], [1.3, 2.6, 0.4, 1.4], [-1.2, 2.7, -0.5, 1.5], [0.2, 4.1, 0.3, 1.3]].forEach(([ox2, oy, oz2, rr]) => inst(new T.IcosahedronGeometry(rr, 0), ch, (dm2, c, q) => { dm2.position.set(q.x + ox2 * q.s, q.h + oy * q.s, q.z + oz2 * q.s); dm2.rotation.y = q.rot; dm2.scale.setScalar(q.s); c.setHSL(0.93 + q.v * 0.05, 0.75, 0.8 - 0.12 * q.v); }));
-  const carpet = []; for (let i = 0; i < (isMobile ? 160 : 320); i++) { const a = R() * 6.283, r = Math.sqrt(R()) * 18, x = CHX + Math.cos(a) * r, z = CHZ + Math.sin(a) * r; carpet.push({ x, z, h: getTerrainHeight(x, z), v: R(), rot: R() * 6.28 }); }
+  const carpet = []; for (let i = 0; i < (isMobile ? 380 : 800); i++) { const a = R() * 6.283, r = Math.sqrt(R()), x = CHX + Math.cos(a) * r * 30, z = CHZ + Math.sin(a) * r * 20; if (z > -29.5 && x > 24 && x < 68) continue; carpet.push({ x, z, h: getTerrainHeight(x, z), v: R(), rot: R() * 6.28 }); }
   inst(new T.CylinderGeometry(0.17, 0.17, 0.02, 6), carpet, (dm2, c, q) => { dm2.position.set(q.x, q.h + 0.03, q.z); dm2.rotation.y = q.rot; c.setHSL(0.94, 0.7, 0.78 - 0.1 * q.v); });
-  const cgy = getTerrainHeight(CHX, CHZ + 20);
-  for (const sd of [-1, 1]) put(new T.CylinderGeometry(0.25, 0.3, 4.2, 8), sm(0xd8402f), CHX + sd * 2.4, cgy + 2.1, CHZ + 20);
-  put(new T.BoxGeometry(7, 0.35, 0.5), sm(0xd8402f), CHX, cgy + 4.2, CHZ + 20); put(new T.BoxGeometry(5.6, 0.25, 0.4), sm(0x2a2a2a), CHX, cgy + 3.5, CHZ + 20);
+  // Japanese gate avenue: park ke north gate se sakura grove tak
+  const redM = sm(0xd8402f), blkM = sm(0x2a2a2a), stoneM = sm(0x9a9a94);
+  const torii = (x, z, w, h) => { const g = getTerrainHeight(x, z);
+    for (const sd of [-1, 1]) { put(new T.CylinderGeometry(0.25, 0.3, h, 8), redM, x + sd * w * 0.343, g + h / 2, z); put(new T.CylinderGeometry(0.36, 0.4, 0.4, 8), blkM, x + sd * w * 0.343, g + 0.2, z); }
+    put(new T.BoxGeometry(w, 0.35, 0.5), redM, x, g + h, z); put(new T.BoxGeometry(w * 1.14, 0.14, 0.62), blkM, x, g + h + 0.24, z); put(new T.BoxGeometry(w * 0.8, 0.25, 0.4), blkM, x, g + h - 0.7, z); };
+  const toro = (x, z) => { const g = getTerrainHeight(x, z);
+    put(new T.CylinderGeometry(0.28, 0.34, 0.3, 6), stoneM, x, g + 0.15, z); put(new T.CylinderGeometry(0.1, 0.12, 1.0, 6), stoneM, x, g + 0.8, z);
+    put(new T.BoxGeometry(0.55, 0.12, 0.55), stoneM, x, g + 1.36, z); put(new T.BoxGeometry(0.34, 0.4, 0.34), winMat, x, g + 1.62, z);
+    put(new T.ConeGeometry(0.58, 0.36, 4), stoneM, x, g + 2.0, z).rotation.y = Math.PI / 4; };
+  for (const gz of [-28, -33, -38, -43]) torii(CHX, gz, gz === -28 ? 7 : 6.4, gz === -28 ? 4.2 : 4.0);
+  for (const gz of [-30.5, -35.5, -40.5, -45.5]) for (const sd of [-1, 1]) toro(CHX + sd * 3.9, gz);
+  { const av = []; for (let z = -29; z > -43.6; z -= 1.05) av.push({ x: CHX, z, h: getTerrainHeight(CHX, z), j: ((av.length * 37) % 10) / 10 });
+    inst(new T.BoxGeometry(1.6, 0.05, 0.95), av, (dm2, c, q) => { dm2.position.set(q.x, q.h + 0.06, q.z); dm2.rotation.y = (q.j - 0.5) * 0.12; c.setRGB(0.84 - q.j * 0.08, 0.76 - q.j * 0.07, 0.64 - q.j * 0.06); }); }
   const cc = gmax(CHX, CHZ, 1.5);
-  put(new T.CylinderGeometry(1.8, 1.8, 0.04, 14), sm(0xffc1d9), CHX, cc + 0.04, CHZ);
+  put(new T.CylinderGeometry(3.6, 3.6, 0.04, 20), sm(0xffc1d9), CHX, cc + 0.04, CHZ);
   STATIC_SEATS.push({ x: CHX - 0.8, z: CHZ, yaw: 0, name: "Sakura Blanket" }, { x: CHX + 0.8, z: CHZ, yaw: 0, name: "Sakura Blanket" });
-  const NP = isMobile ? 220 : 420, ppos = new Float32Array(NP * 3), pph = new Float32Array(NP), pgl = new Float32Array(NP);
+  const NP = isMobile ? 320 : 700, ppos = new Float32Array(NP * 3), pph = new Float32Array(NP), pgl = new Float32Array(NP);
   const rnd = (i, init) => {
     const c = ch[Math.floor(Math.random() * ch.length)], top = c.h + (2.4 + Math.random() * 2.6) * c.s;
     ppos[i * 3] = c.x + (Math.random() - 0.5) * 3.8 * c.s; ppos[i * 3 + 2] = c.z + (Math.random() - 0.5) * 3.8 * c.s; pgl[i] = c.h + 0.05;
@@ -1177,7 +1196,7 @@ function takeShot() {
 }
 SPOTS.push(
   { n: "Ferris Wheel", e: "🎡", x: 46, z: -7, r: 7, b: "🎡 Ride", fn: boardWheel },
-  { n: "Hot Spring", e: "♨️", x: -42, z: -42, r: 5.2, b: "♨️ Relax", fn: () => { spawnHearts(-42, -42, true); addStars(1); showToast("Relaxing in the hot spring ♨️😌"); } },
+  { n: "Hot Spring", e: "♨️", x: -42, z: -42, r: 5.2, b: () => player.bath ? "🚪 Bahar aao" : "♨️ Relax", fn: () => { if (player.bath) exitBath(); else enterBath(); } },
   { n: "Kite Hill", e: "🪁", x: 52, z: 40, r: 4, b: () => kiteOn ? "🪁 Reel in" : "🪁 Fly kite", fn: () => setKite(!kiteOn, true) },
   { n: "Photo Arch", e: "📸", x: -20, z: -35, r: 4, b: "📸 Selfie", fn: takeShot },
   { n: "Piano Gazebo", e: "🎹", x: 22, z: 52, r: 4.5, b: "🎹 Play", fn: () => { const seq = Array.from({ length: 10 }, () => Math.floor(Math.random() * 6)); playMelody(seq); sendAct({ k: "piano", v: seq }); spawnHearts(22, 52, true); showToast("🎹 Playing a love song"); } },
@@ -1187,8 +1206,134 @@ SPOTS.push(
   { n: "Fireworks Hill", e: "🎆", x: 45, z: 18, r: 4.5, b: "🎆 Show", fn: () => { fireShow(true); addStars(1); showToast("Fireworks show! 🎆"); } },
   { n: "Sakura Grove", e: "🌸", x: CHX, z: CHZ, r: 5, b: "🌸 Hanami", fn: () => { spawnHearts(CHX, CHZ, true); spawnLantern(CHX + 1, CHZ, true); addStars(1); showToast("Cherry blossom picnic 🌸💞"); } }
 );
+// --- Love Park (around the Ferris wheel): fences, 4 different swings, garden, playground ---
+{
+  const PX = 46, PZ = -12, X1 = 26, X2 = 66, Z1 = -28, Z2 = 4, FLAT = 0.5, H = (x, z) => getTerrainHeight(x, z), white = sm(0xf7f1e3), roundM = (c, o) => new T.MeshStandardMaterial({ color: c, flatShading: true, emissive: o || 0 });
+  // distinct lawn (mowed stripes) + sand pads
+  { const lc = document.createElement("canvas"); lc.width = 256; lc.height = 256; const cx = lc.getContext("2d"); for (let i = 0; i < 8; i++) { cx.fillStyle = i % 2 ? "#bdeb98" : "#a9de84"; cx.fillRect(0, i * 32, 256, 32); }
+    const lt = new T.CanvasTexture(lc); lt.wrapS = lt.wrapT = T.RepeatWrapping; lt.repeat.set(4, 3.2);
+    put(new T.PlaneGeometry(40, 32).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: lt, roughness: 1 }), PX, FLAT + 0.03, PZ); }
+  // fence
+  const pk = [];
+  const seg = (x1, z1, x2, z2) => {
+    const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.floor(len / 0.6)), alongX = Math.abs(x2 - x1) > Math.abs(z2 - z1);
+    for (let i = 0; i <= n; i++) { const x = x1 + (x2 - x1) * i / n, z = z1 + (z2 - z1) * i / n; pk.push({ x, z, h: H(x, z), rot: alongX ? 0 : Math.PI / 2 }); }
+    const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, mh = H(mx, mz);
+    for (const ry of [0.35, 0.75]) put(new T.BoxGeometry(alongX ? len : 0.07, 0.07, alongX ? 0.07 : len), white, mx, mh + ry + 0.03, mz);
+    WALLS.push([Math.min(x1, x2) - 0.08, Math.min(z1, z2) - 0.08, Math.max(x1, x2) + 0.08, Math.max(z1, z2) + 0.08]);
+  };
+  seg(X1, Z1, 37.6, Z1); seg(42.4, Z1, X2, Z1); seg(X2, Z1, X2, Z2); seg(X1, Z1, X1, -13.5); seg(X1, -10.5, X1, Z2); seg(X1, Z2, 44.5, Z2); seg(47.5, Z2, X2, Z2);
+  inst(new T.BoxGeometry(0.14, 1.0, 0.05), pk, (dm, c, q) => { dm.position.set(q.x, q.h + 0.53, q.z); dm.rotation.y = q.rot; c.set(0xfaf5ea); });
+  // entrance arch + sign (south gate, faces the valley)
+  for (const sd of [-1, 1]) put(new T.CylinderGeometry(0.14, 0.18, 3.4, 7), woodMat, 46 + sd * 1.9, FLAT + 1.7, Z2);
+  put(new T.BoxGeometry(4.4, 0.3, 0.3), woodMat, 46, FLAT + 3.4, Z2);
+  { const sc = document.createElement("canvas"); sc.width = 512; sc.height = 128; const c = sc.getContext("2d"); c.fillStyle = "#f7e7c6"; c.fillRect(0, 0, 512, 128); c.strokeStyle = "#8a5a3a"; c.lineWidth = 8; c.strokeRect(4, 4, 504, 120); c.fillStyle = "#c2416b"; c.font = "bold 54px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("💞 Love Park 🌳", 256, 68);
+    const mat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(sc) });
+    for (const s of [1, -1]) { const m = put(new T.PlaneGeometry(3.4, 0.85), mat, 46, FLAT + 2.85, Z2 + s * 0.17); if (s < 0) m.rotation.y = Math.PI; } }
+  // four DIFFERENT swings
+  const reg = (bx, bz, by, L, rope, ph, sy, amp, fq, seats, nm) => { const idx = swingSets.push({ bx, bz, by, L, rope, ph, ang: 0, sy, amp, fq }) - 1; for (const sx of seats) STATIC_SEATS.push({ x: bx + sx, z: bz, yaw: 0, name: nm, isSwing: true, sw: idx }); };
+  const cyl = (par, r1, r2, h, mat, x, y, z) => { const m = new T.Mesh(new T.CylinderGeometry(r1, r2, h, 7), mat); m.position.set(x, y, z); par.add(m); return m; };
+  const rope = new T.MeshBasicMaterial({ color: 0xfef08a }), bx0 = (b, w, h, d, mat, x, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); b.add(m); return m; };
+  // (1) classic double swing with cushions
+  { const bx = 32, bz = -23.5, by = FLAT, piv = new T.Group(); piv.position.set(bx, by + 4.7, bz); scene.add(piv);
+    for (const px of [-2.7, 2.7]) for (const sz of [-0.7, 0.7]) cyl(piv, 0.1, 0.13, 4.9, woodMat, px, -2.35, sz).rotation.x = -Math.sign(sz) * 0.29;
+    cyl(piv, 0.12, 0.12, 6.2, woodMat, 0, 0, 0).rotation.z = Math.PI / 2;
+    const rg = new T.Group(); for (const rx of [-1.9, 1.9]) cyl(rg, 0.03, 0.03, SW_L, rope, rx, -SW_L / 2, 0);
+    bx0(rg, 4.0, 0.14, 0.8, woodMat, 0, -SW_L, 0); for (const cx2 of [-0.9, 0.9]) bx0(rg, 0.95, 0.08, 0.6, roundM(0x7ec8ff), cx2, -SW_L + 0.11, 0);
+    piv.add(rg); reg(bx, bz, by, SW_L, rg, 1.3, 0.82, 0.34, 1.5, [-0.9, 0.9], "Classic Swing"); put(new T.BoxGeometry(6.8, 0.05, 3.6), sm(0xead9a6), bx, FLAT + 0.07, bz); }
+  // (2) baby bucket swings (low, two red bucket seats)
+  { const bx = 60, bz = -23.5, by = FLAT, piv = new T.Group(); piv.position.set(bx, by + 3.4, bz); scene.add(piv);
+    for (const px of [-2.2, 2.2]) for (const sz of [-0.6, 0.6]) cyl(piv, 0.09, 0.11, 3.6, sm(0xcc4b5e), px, -1.7, sz).rotation.x = -Math.sign(sz) * 0.2;
+    cyl(piv, 0.1, 0.1, 4.8, sm(0xcc4b5e), 0, 0, 0).rotation.z = Math.PI / 2;
+    const rg = new T.Group(); const bm = roundM(0xff8a5c);
+    for (const sx of [-0.8, 0.8]) { for (const rx of [-0.25, 0.25]) cyl(rg, 0.025, 0.025, 2.6, rope, sx + rx, -1.3, 0); bx0(rg, 0.62, 0.12, 0.5, bm, sx, -2.6, 0); for (const sd of [-0.31, 0.31]) bx0(rg, 0.06, 0.32, 0.5, bm, sx + sd, -2.45, 0); bx0(rg, 0.62, 0.32, 0.06, bm, sx, -2.45, 0.25); }
+    piv.add(rg); reg(bx, bz, by, 2.6, rg, 2.6, 0.53, 0.3, 1.7, [-0.8, 0.8], "Bucket Swing"); put(new T.BoxGeometry(5.6, 0.05, 3.2), sm(0xead9a6), bx, FLAT + 0.07, bz); }
+  // (3) pergola bench swing (slow, romantic)
+  { const bx = 32, bz = -1, by = FLAT, piv = new T.Group(); piv.position.set(bx, by + 3.4, bz); scene.add(piv);
+    for (const px of [-2.2, 2.2]) for (const pz of [-1.0, 1.0]) cyl(piv, 0.1, 0.1, 3.4, white, px, -1.7, pz);
+    for (const pz of [-1.0, 1.0]) bx0(piv, 4.6, 0.15, 0.2, white, 0, 0, pz); for (const px of [-2.2, 2.2]) bx0(piv, 0.15, 0.15, 2.2, white, px, 0, 0);
+    for (let i = -3; i <= 3; i++) bx0(piv, 0.1, 0.07, 2.4, white, i * 0.65, 0.12, 0);
+    const rg = new T.Group(); for (const rx of [-1.0, 1.0]) cyl(rg, 0.03, 0.03, 2.5, rope, rx, -1.25, 0);
+    bx0(rg, 2.0, 0.1, 0.55, woodMat, 0, -2.5, 0); bx0(rg, 2.0, 0.55, 0.08, woodMat, 0, -2.2, 0.26); for (const sd of [-1.0, 1.0]) bx0(rg, 0.08, 0.3, 0.55, woodMat, sd, -2.35, 0);
+    bx0(rg, 0.9, 0.08, 0.45, roundM(0xffb7d1), -0.5, -2.43, 0); bx0(rg, 0.9, 0.08, 0.45, roundM(0xb8e8d8), 0.5, -2.43, 0);
+    piv.add(rg); reg(bx, bz, by, 2.5, rg, 0.4, 0.68, 0.2, 1.1, [-0.5, 0.5], "Bench Swing"); put(new T.BoxGeometry(5.2, 0.05, 3.0), sm(0xead9a6), bx, FLAT + 0.07, bz); }
+  // (4) tire swing (single, spins a little)
+  { const bx = 60, bz = -1, by = FLAT, piv = new T.Group(); piv.position.set(bx, by + 3.6, bz); scene.add(piv);
+    for (const px of [-1.4, 1.4]) cyl(piv, 0.1, 0.12, 3.7, woodMat, px, -1.8, 0).rotation.z = Math.sign(px) * 0.08;
+    cyl(piv, 0.1, 0.1, 3.2, woodMat, 0, 0, 0).rotation.z = Math.PI / 2;
+    const rg = new T.Group(); cyl(rg, 0.03, 0.03, 2.9, rope, 0, -1.45, 0);
+    const tire = new T.Mesh(new T.TorusGeometry(0.5, 0.17, 8, 16), roundM(0x2b2b30)); tire.rotation.x = Math.PI / 2; tire.position.y = -2.9; rg.add(tire);
+    piv.add(rg); reg(bx, bz, by, 2.9, rg, 3.7, 0.54, 0.3, 1.4, [0], "Tire Swing"); put(new T.BoxGeometry(4.0, 0.05, 3.6), sm(0xead9a6), bx, FLAT + 0.07, bz); }
+  // stone paths
+  const tiles = []; for (let z = Z2 - 0.4; z > -4.0; z -= 1.05) tiles.push({ x: 46, z }); for (let z = -19.6; z > -22.7; z -= 1.05) tiles.push({ x: 46, z }); for (let x = 45; x > 40.2; x -= 1.05) tiles.push({ x, z: -22.6 }); for (let z = -23.6; z > -27.6; z -= 1.05) tiles.push({ x: 40, z });
+  // central open plaza around the Ferris wheel (nothing else stands in the middle)
+  { const pc = document.createElement("canvas"); pc.width = pc.height = 512; const c = pc.getContext("2d"), m0 = 256;
+    for (const [col, r] of [["#e3d3b0", 256], ["#cdb98f", 238], ["#f3b6cc", 205], ["#efe2c4", 194], ["#d9c7a3", 128], ["#f7e7c6", 116]]) { c.fillStyle = col; c.beginPath(); c.arc(m0, m0, r, 0, 6.2832); c.fill(); }
+    c.strokeStyle = "rgba(120,90,60,0.35)"; c.lineWidth = 3;
+    for (let i = 0; i < 24; i++) { const an = i * Math.PI / 12; c.beginPath(); c.moveTo(m0 + Math.cos(an) * 116, m0 + Math.sin(an) * 116); c.lineTo(m0 + Math.cos(an) * 238, m0 + Math.sin(an) * 238); c.stroke(); }
+    const ptex = new T.CanvasTexture(pc), PR = 7.5;
+    put(new T.CylinderGeometry(PR, PR, 0.08, 44), [sm(0xcdb98f), new T.MeshStandardMaterial({ map: ptex, roughness: 1 }), sm(0xcdb98f)], PX, FLAT + 0.035, PZ);
+    put(new T.TorusGeometry(PR, 0.09, 6, 56).rotateX(Math.PI / 2), white, PX, FLAT + 0.09, PZ); }
+  tiles.forEach((q, i) => { q.h = H(q.x, q.z); q.j = ((i * 37) % 10) / 10; });
+  inst(new T.BoxGeometry(0.95, 0.05, 0.95), tiles, (dm, c, q) => { dm.position.set(q.x + (q.j - 0.5) * 0.08, q.h + 0.07, q.z); dm.rotation.y = (q.j - 0.5) * 0.2; c.setRGB(0.82 - q.j * 0.08, 0.76 - q.j * 0.07, 0.62 - q.j * 0.06); });
+  // flower beds + lawn flowers
+  const beds = [[47, -26.9, 7], [41, 2.6, 3.4], [51, 2.6, 3.4]], fl = [];
+  for (const [bx, bz, w] of beds) {
+    const bh = FLAT + 0.03;
+    put(new T.BoxGeometry(w, 0.35, 1.5), woodMat, bx, bh + 0.17, bz); put(new T.BoxGeometry(w - 0.2, 0.06, 1.3), sm(0x5a3a28), bx, bh + 0.36, bz);
+    WALLS.push([bx - w / 2, bz - 0.75, bx + w / 2, bz + 0.75]);
+    for (let i = 0; i < Math.floor(w / 0.42); i++) for (const rz of [-0.4, 0, 0.4]) fl.push({ x: bx - w / 2 + 0.3 + i * 0.42 + (rz ? 0.1 : 0), z: bz + rz, h: bh + 0.38, v: ((i * 7 + (rz + 1) * 5) % 10) / 10 });
+  }
+  inst(new T.CylinderGeometry(0.02, 0.02, 0.5, 4), fl, (dm, c, q) => { dm.position.set(q.x, q.h + 0.25, q.z); c.set(0x3f8f3a); });
+  const FC = [0xff6b9d, 0xffd166, 0xffffff, 0xc59bff, 0xff8a5c, 0x7ec8ff];
+  inst(new T.IcosahedronGeometry(0.13, 0), fl, (dm, c, q) => { dm.position.set(q.x, q.h + 0.55, q.z); dm.scale.set(1, 0.8, 1); c.set(FC[Math.floor(q.v * 6) % 6]); });
+  inst(new T.IcosahedronGeometry(0.2, 0), fl.filter((_, i) => i % 3 === 0), (dm, c, q) => { dm.position.set(q.x + 0.1, q.h + 0.2, q.z + 0.12); c.setHSL(0.3, 0.55, 0.35); });
+  const lawn = []; for (let i = 0; i < (isMobile ? 190 : 320); i++) { const x = X1 + 1 + Math.random() * (X2 - X1 - 2), z = Z1 + 1 + Math.random() * (Z2 - Z1 - 2);
+    if (Math.hypot(x - 46, z + 12) < 8.4 || Math.hypot(x - DFX, z - DFZ) < 6.4 || (Math.abs(x - 46) < 1.3 && z > -5) || (Math.abs(x - SSW.x) < 4 && z > -20 && z < -6) || ((Math.abs(x - 32) < 4 || Math.abs(x - 60) < 4) && (Math.abs(z + 23.5) < 2.5 || Math.abs(z + 1) < 2.5)) || beds.some(b => Math.abs(x - b[0]) < b[2] / 2 + 0.5 && Math.abs(z - b[1]) < 1.2)) continue; lawn.push({ x, z, h: FLAT + 0.03, v: Math.random() }); }
+  inst(new T.IcosahedronGeometry(0.09, 0), lawn, (dm, c, q) => { dm.position.set(q.x, q.h + 0.12, q.z); c.set(FC[Math.floor(q.v * 6) % 6]); });
+  // benches around the wheel
+  for (const [bx, bz, yw] of [[41.5, -3.4, 0], [50.5, -3.4, 0], [36.5, -19.6, Math.PI], [55.5, -19.6, Math.PI]]) {
+    const bh = FLAT + 0.03; put(new T.BoxGeometry(1.8, 0.1, 0.5), woodMat, bx, bh + 0.42, bz); put(new T.BoxGeometry(1.8, 0.5, 0.08), woodMat, bx, bh + 0.72, bz + (yw === 0 ? 0.24 : -0.24));
+    for (const sd of [-0.75, 0.75]) put(new T.BoxGeometry(0.1, 0.4, 0.4), sm(0x555a60), bx + sd, bh + 0.2, bz);
+    STATIC_SEATS.push({ x: bx - 0.45, z: bz, yaw: yw, name: "Park Bench" }, { x: bx + 0.45, z: bz, yaw: yw, name: "Park Bench" });
+  }
+  // lamp posts
+  for (const [lx, lz] of [[27, -27], [65, -27], [27, 3], [65, 3], [44.2, 3.5], [47.8, 3.5], [27, -19], [27, -5], [65, -19], [65, -5], [40.5, -17.5], [51.5, -17.5], [40.5, -6.5], [51.5, -6.5]]) { const lh = FLAT + 0.03; put(new T.CylinderGeometry(0.06, 0.08, 2.6, 6), sm(0x3b3f45), lx, lh + 1.3, lz); put(new T.SphereGeometry(0.2, 8, 8), winMat, lx, lh + 2.75, lz); put(new T.ConeGeometry(0.28, 0.2, 8), sm(0x3b3f45), lx, lh + 3.0, lz); }
+  // seesaw (2 seats, partner ke saath khelo) + slide
+  const sx = SSW.x, sz = SSW.z, ssw = new T.Group(); SSW.base = FLAT + 0.62; ssw.position.set(sx, SSW.base, sz); scene.add(ssw);
+  ssw.add(new T.Mesh(new T.BoxGeometry(4.4, 0.14, 0.55), sm(0xff8fb1)));
+  for (const e of [-1, 1]) {
+    const pad = new T.Mesh(new T.BoxGeometry(0.85, 0.05, 0.5), sm(0xffd166)); pad.position.set(e * 1.6, 0.095, 0); ssw.add(pad);
+    const bump = new T.Mesh(new T.BoxGeometry(0.3, 0.12, 0.5), sm(0x444444)); bump.position.set(e * 2.05, -0.12, 0); ssw.add(bump);
+    const pole = new T.Mesh(new T.BoxGeometry(0.06, 0.45, 0.06), sm(0x444444)); pole.position.set(e * 1.12, 0.3, 0); ssw.add(pole);
+    const grip = new T.Mesh(new T.BoxGeometry(0.06, 0.06, 0.55), sm(0xcc4b5e)); grip.position.set(e * 1.12, 0.55, 0); ssw.add(grip);
+  }
+  put(new T.ConeGeometry(0.5, 0.62, 4), sm(0x6b6f76), sx, FLAT + 0.34, sz); put(new T.BoxGeometry(6.4, 0.05, 2.6), sm(0xead9a6), sx, FLAT + 0.07, sz); obst.push({ x: sx, z: sz, r: 0.8 });
+  // rocks smoothly on a shared clock, so both partners see the same motion
+  spotAnim.push(() => { const occ = player.ss >= 0 || (partner.visible && pTarget.ss >= 0) || curT < seesawUntil; SSW.amp += ((occ ? 0.26 : 0.05) - SSW.amp) * 0.06; SSW.ang = Math.sin(Date.now() / 1000 * 2.2) * SSW.amp; ssw.rotation.z = SSW.ang; });
+  const lx = 59.5, lz = -17.5;
+  for (const a of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) put(new T.CylinderGeometry(0.06, 0.06, 1.7, 5), sm(0xcc4b5e), lx + a[0], FLAT + 0.9, lz + a[1]);
+  put(new T.BoxGeometry(1.3, 0.1, 1.3), sm(0xffd166), lx, FLAT + 1.75, lz);
+  { const sl = put(new T.BoxGeometry(0.9, 0.08, 3.4), sm(0x7ec8ff), lx, FLAT + 0.9, lz + 2.1); sl.rotation.x = 0.49; for (const sd of [-0.46, 0.46]) { const r2 = put(new T.BoxGeometry(0.06, 0.2, 3.4), sm(0x5aa9e6), lx + sd, FLAT + 0.95, lz + 2.1); r2.rotation.x = 0.49; } }
+  for (let i = 0; i < 5; i++) put(new T.BoxGeometry(0.7, 0.05, 0.12), woodMat, lx, FLAT + 0.35 + i * 0.28, lz - 0.7 - 0.12);
+  obst.push({ x: lx, z: lz, r: 1.0 });
+  // small trees OUTSIDE the fence
+  const out = [[23.5, -24], [23.5, -16], [23.5, -8], [23.5, -1], [68.5, -24], [68.5, -16], [68.5, -8], [68.5, -1], [36, -30.5], [46, -31], [56, -30.5], [33, 6.5], [39, 7], [53, 7], [59, 6.5]].map(([x, z], i) => ({ x, z, h: H(x, z), s: 1 + (i % 3) * 0.12, rot: i, v: (i % 5) / 5 }));
+  out.forEach(q => obst.push({ x: q.x, z: q.z, r: 0.6 }));
+  inst(new T.CylinderGeometry(0.12, 0.2, 1.6, 5), out, (dm, c, q) => { dm.position.set(q.x, q.h + 0.7 * q.s, q.z); dm.scale.setScalar(q.s); c.set(0x8a5a3a); });
+  inst(new T.IcosahedronGeometry(1.15, 0), out, (dm, c, q) => { dm.position.set(q.x, q.h + 2.2 * q.s, q.z); dm.scale.setScalar(q.s); c.setHSL(0.25 + q.v * 0.05, 0.7, 0.45); });
+  inst(new T.IcosahedronGeometry(0.8, 0), out, (dm, c, q) => { dm.position.set(q.x + 0.5 * q.s, q.h + 2.9 * q.s, q.z + 0.2 * q.s); dm.scale.setScalar(q.s); c.setHSL(0.22 + q.v * 0.05, 0.7, 0.52); });
+  // butterflies
+  const bf = []; for (let i = 0; i < 9; i++) { const m = put(new T.PlaneGeometry(0.24, 0.16), new T.MeshBasicMaterial({ color: FC[i % 6], side: T.DoubleSide }), PX, 2, PZ); bf.push({ m, ph: i * 1.7, b: beds[i % 3] }); }
+  spotAnim.push(t => { for (const q of bf) { const a = t * 0.5 + q.ph; q.m.position.set(q.b[0] + Math.cos(a) * 2.2, 1.1 + Math.sin(t * 1.3 + q.ph) * 0.4, q.b[1] + Math.sin(a * 1.3) * 1.5); q.m.rotation.y = a; q.m.scale.x = 0.4 + 0.6 * Math.abs(Math.sin(t * 14 + q.ph)); } });
+}
+let seesawUntil = 0;
+SPOTS.push(
+  { n: "Flower Garden", e: "🌼", x: 46, z: -25.5, r: 4.2, b: "🌼 Pick flowers", fn: () => { spawnHearts(46, -25.5, true); addStars(1); showToast("Phool tod kar bouquet bana liya 💐"); } },
+  { n: "Playground", e: "🛝", x: 59.5, z: -13, r: 7, b: "🛝 Play", fn: () => { seesawUntil = curT + 6; spawnHearts(59.5, -9, true); addStars(1); showToast("Seesaw jhoolte hain 🛝😆"); } }
+);
 // --- Activity animations + emoji ---
-const ACTCFG = { "Fishing Spot": ["fish", 5, ["🎣", "🐟", "💦"]], "Marshmallow Fire": ["roast", 4.5, ["🍡", "🔥", "😋"]], "Picnic Date": ["eat", 5, ["🥪", "🧁", "😋", "💞"]], "Star Gazing Hill": ["cheer", 3.5, ["⭐", "🌠", "✨"]], "Wishing Tree": ["toss", 3.5, ["🌸", "✨", "🙏"]], "Ice Cream Cart": ["eat", 5, ["🍦", "😋", "💖"]], "Truth or Dare": ["think", 4, ["🃏", "🤔", "💭"]], "Love Fountain": ["toss", 3.5, ["🪙", "✨", "💫"]], "Fireworks Hill": ["cheer", 5, ["🎆", "🎉", "✨"]], "Sakura Grove": ["cheer", 4, ["🌸", "💞", "😍"]], "Hot Spring": ["relax", 5, ["♨️", "😌", "💆"]], "Kite Hill": ["kite", 6, ["🪁", "🌬️", "😄"]], "Photo Arch": ["selfie", 3, ["📸", "✨", "😊"]], "Piano Gazebo": ["piano", 4.5, ["🎵", "🎶", "🎹"]] };
+const ACTCFG = { "Fishing Spot": ["fish", 5, ["🎣", "🐟", "💦"]], "Marshmallow Fire": ["roast", 4.5, ["🍡", "🔥", "😋"]], "Picnic Date": ["eat", 5, ["🥪", "🧁", "😋", "💞"]], "Star Gazing Hill": ["cheer", 3.5, ["⭐", "🌠", "✨"]], "Wishing Tree": ["toss", 3.5, ["🌸", "✨", "🙏"]], "Ice Cream Cart": ["eat", 5, ["🍦", "😋", "💖"]], "Truth or Dare": ["think", 4, ["🃏", "🤔", "💭"]], "Love Fountain": ["toss", 3.5, ["🪙", "✨", "💫"]], "Fireworks Hill": ["cheer", 5, ["🎆", "🎉", "✨"]], "Sakura Grove": ["cheer", 4, ["🌸", "💞", "😍"]], "Kite Hill": ["kite", 6, ["🪁", "🌬️", "😄"]], "Photo Arch": ["selfie", 3, ["📸", "✨", "😊"]], "Piano Gazebo": ["piano", 4.5, ["🎵", "🎶", "🎹"]], "Flower Garden": ["toss", 3.5, ["🌼", "💐", "🦋", "💞"]], "Playground": ["cheer", 5, ["🛝", "😆", "💞"]] };
 const ACTS = [];
 for (const sp of SPOTS) { const c = ACTCFG[sp.n]; if (c) { sp.ak = ACTS.length; ACTS.push({ pose: c[0], secs: c[1], emo: c[2] }); } }
 ACTS.push({ pose: "selfie", secs: 2.5, emo: ["📸", "😊"] }); const SELFIE_ID = ACTS.length - 1;
@@ -1201,11 +1346,12 @@ function popEmoji(av, e) {
   const sp = new T.Sprite(new T.SpriteMaterial({ map: emoTex[e], transparent: true, depthWrite: false })); sp.scale.set(0.75, 0.75, 1);
   sp.position.set(av.position.x + (Math.random() - 0.5) * 0.6, av.position.y + 2.0, av.position.z + (Math.random() - 0.5) * 0.6); scene.add(sp); emos.push({ sp, t: 0 });
 }
-{ let eM = 0, eP = 0, eS = 0, lt = 0;
+{ let eM = 0, eP = 0, eS = 0, eB = 0, lt = 0;
   spotAnim.push(t => {
     const dd = Math.min(0.1, t - lt); lt = t;
     const a = !player.sleeping && player.act && t < player.actUntil ? ACTS[player.actId] : null;
     if (a && tp && t > eM) { eM = t + 0.75; popEmoji(me, a.emo[Math.floor(Math.random() * a.emo.length)]); }
+    if (player.bath && tp && t > eB) { eB = t + 2.2; popEmoji(me, ["♨️", "😌", "💆"][Math.floor(Math.random() * 3)]); }
     if (player.swing && tp && t > eS) { eS = t + 2.2; popEmoji(me, ["😆", "💞", "🥰"][Math.floor(Math.random() * 3)]); }
     const pa = partner.visible && pTarget.ac >= 0 ? ACTS[pTarget.ac] : null;
     if (pa && t > eP) { eP = t + 0.75; popEmoji(partner, pa.emo[Math.floor(Math.random() * pa.emo.length)]); }
@@ -1537,7 +1683,7 @@ const SFX = (() => {
     // plays a stride sound for the partner too
     if (partner.visible) { if (pLast) { pAcc += Math.hypot(partner.position.x - pLast.x, partner.position.z - pLast.z); if (pAcc > 1.4) { pAcc = 0; foot({ x: partner.position.x, y: partner.position.y + 0.3, z: partner.position.z, range: 22 }, surf(partner.position.x, partner.position.z)); } } pLast = { x: partner.position.x, z: partner.position.z }; } else pLast = null;
     // dance floor beat
-    if (player.dancing && Math.hypot(player.x - 32, player.z - 2) < 16) { const b = Math.floor(t / 0.46); if (b !== beat) { beat = b; const P = { x: 32, y: 1, z: 2, range: 30 }; if (!(b & 1)) tone(P, 0.45, "sine", [[0, 150], [0.12, 45]], 0.22); else noise(P, 0.12, 0.05, { type: "highpass", f: 7000 }); if (b % 4 === 3) tone(P, 0.12, "triangle", [[0, 196 * (b % 8 < 4 ? 1 : 1.25)]], 0.3); } }
+    if (player.dancing && Math.hypot(player.x - DFX, player.z - DFZ) < 16) { const b = Math.floor(t / 0.46); if (b !== beat) { beat = b; const P = { x: DFX, y: 1, z: DFZ, range: 30 }; if (!(b & 1)) tone(P, 0.45, "sine", [[0, 150], [0.12, 45]], 0.22); else noise(P, 0.12, 0.05, { type: "highpass", f: 7000 }); if (b % 4 === 3) tone(P, 0.12, "triangle", [[0, 196 * (b % 8 < 4 ? 1 : 1.25)]], 0.3); } }
     // swing creak
     if (player.swing) { const sg = Math.cos(t * 1.5) >= 0 ? 1 : -1; if (sg !== swSign) { swSign = sg; tone({ x: player.x, y: player.y + 2, z: player.z, range: 25 }, 0.12, "sawtooth", [[0, 200], [0.25, 130]], 0.3, { bp: 420, q: 6 }); } }
     // kite flutter
@@ -1605,14 +1751,77 @@ function playNote() {
   g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1.2);
   o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 1.3);
 }
-document.getElementById("bMusic").onclick = (e) => {
-  musicOn = !musicOn; e.target.classList.toggle("on", musicOn);
-  if (musicOn) {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    playNote(); musicTimer = setInterval(playNote, 680);
-  } else clearInterval(musicTimer);
-};
+// --- Music: GitHub songs + built-in melody ---
+const REPO = { u: "Amankr8757", r: "Aman", b: "main", p: "media/songs" };
+const AUD_RE = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|webm)$/i;
+let songs = [], cur = -1, mPlaying = false, shuffle = false, mSync = true, songsLoaded = false;
+const bgm = new Audio(); bgm.preload = "auto"; bgm.volume = 0.7;
+const bMusicBtn = document.getElementById("bMusic");
+function toggleBuiltin(force) {
+  const on = force === undefined ? !musicOn : force; if (on === musicOn) return;
+  musicOn = on;
+  if (musicOn) { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === "suspended") audioCtx.resume(); playNote(); musicTimer = setInterval(playNote, 680); }
+  else clearInterval(musicTimer);
+  refreshMusicUI();
+}
+const songUrl = (n, alt) => alt ? "https://raw.githubusercontent.com/" + REPO.u + "/" + REPO.r + "/" + REPO.b + "/" + REPO.p + "/" + encodeURIComponent(n) : "https://cdn.jsdelivr.net/gh/" + REPO.u + "/" + REPO.r + "@" + REPO.b + "/" + REPO.p + "/" + encodeURIComponent(n);
+async function loadSongs() {
+  let list = [];
+  try { const res = await fetch("https://api.github.com/repos/" + REPO.u + "/" + REPO.r + "/contents/" + REPO.p + "?ref=" + REPO.b); if (res.ok) { const j = await res.json(); list = j.filter(x => x.type === "file" && AUD_RE.test(x.name)).map(x => x.name); } } catch (e) {}
+  if (!list.length) { try { const res = await fetch("https://data.jsdelivr.com/v1/packages/gh/" + REPO.u + "/" + REPO.r + "@" + REPO.b + "?structure=flat"); const j = await res.json(); list = (j.files || []).map(f => f.name).filter(n => n.startsWith("/" + REPO.p + "/") && AUD_RE.test(n)).map(n => n.split("/").pop()); } catch (e) {} }
+  if (list.length) { try { localStorage.setItem("vj_songs", JSON.stringify(list)); } catch (e) {} }
+  else { try { list = JSON.parse(localStorage.getItem("vj_songs") || "[]"); } catch (e) {} }
+  songs = list.sort().map(n => ({ file: n, title: n.replace(AUD_RE, "").replace(/_/g, " ") })); songsLoaded = true; refreshMusicUI();
+}
+function sendMusic() { if (mSync && conn && conn.open && cur >= 0 && songs[cur]) conn.send({ type: "music", f: songs[cur].file, playing: mPlaying, t: bgm.currentTime || 0 }); }
+function playSong(i, t0, remote) {
+  if (!songs[i]) return; toggleBuiltin(false); cur = i; let tried = 0;
+  bgm.onerror = () => { if (!tried++) { bgm.src = songUrl(songs[cur].file, true); bgm.play().catch(() => {}); } else { mPlaying = false; refreshMusicUI(); showToast("Gaana load nahi hua 😕"); } };
+  bgm.src = songUrl(songs[i].file);
+  if (t0) bgm.addEventListener("loadedmetadata", () => { try { bgm.currentTime = t0; } catch (e) {} }, { once: true });
+  mPlaying = true; refreshMusicUI();
+  bgm.play().catch(() => { mPlaying = false; refreshMusicUI(); showToast("Play button dabao (browser ne autoplay roka)"); });
+  if (!remote) sendMusic();
+}
+function pauseSong(remote) { bgm.pause(); mPlaying = false; refreshMusicUI(); if (!remote) sendMusic(); }
+function nextSong(dir, auto) { const n = songs.length; if (!n) return; let i = shuffle && n > 1 ? (() => { let k; do { k = Math.floor(Math.random() * n); } while (k === cur); return k; })() : (cur + dir + n) % n; playSong(i, 0, auto); }
+bgm.onended = () => nextSong(1, true);
+bgm.ontimeupdate = () => { const s = document.getElementById("mSeek"); if (s && bgm.duration && !s.dataset.drag) { s.max = bgm.duration; s.value = bgm.currentTime; } };
+function onMusic(m) {
+  if (!mSync) return;
+  const i = songs.findIndex(s => s.file === m.f);
+  if (i < 0) { if (!songsLoaded) loadSongs().then(() => onMusic(m)); return; }
+  if (i === cur && Math.abs(bgm.currentTime - m.t) < 2 && mPlaying === m.playing) return;
+  if (m.playing) { if (i === cur && bgm.src) { bgm.currentTime = m.t + 0.3; bgm.play().catch(() => {}); mPlaying = true; refreshMusicUI(); } else playSong(i, m.t + 0.3, true); }
+  else { if (i !== cur) { cur = i; bgm.src = songUrl(songs[i].file); } bgm.pause(); mPlaying = false; refreshMusicUI(); }
+}
+function startAny() {
+  if (mPlaying || musicOn) return;
+  if (songs.length) playSong(cur < 0 ? 0 : cur);
+  else if (!songsLoaded) loadSongs().then(() => { if (songs.length) playSong(0); else toggleBuiltin(true); });
+  else toggleBuiltin(true);
+}
+const mPanel = document.createElement("div"); mPanel.style.cssText = "position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:30";
+mPanel.innerHTML = '<div style="background:rgba(255,255,255,.97);color:#223;border-radius:18px;padding:14px 16px;width:min(94vw,400px);max-height:86vh;display:flex;flex-direction:column;font:14px system-ui"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">🎵 Music</b><button id="mReload" style="border:0;background:#e6ece6;border-radius:8px;padding:5px 9px">↻ Reload</button></div><div id="mNow" style="margin:8px 0 4px;font-size:13px;color:#456;min-height:18px"></div><input id="mSeek" type="range" min="0" max="100" value="0" step="0.5" style="width:100%"><div style="display:flex;gap:8px;justify-content:center;margin:6px 0"><button id="mShuf" style="padding:8px 12px;border:0;border-radius:10px;background:#e6ece6">🔀</button><button id="mPrev" style="padding:8px 14px;border:0;border-radius:10px;background:#e6ece6">⏮</button><button id="mPlay" style="padding:8px 18px;border:0;border-radius:10px;background:#4caf50;color:#fff;font-weight:700">▶</button><button id="mNext" style="padding:8px 14px;border:0;border-radius:10px;background:#e6ece6">⏭</button></div><div style="display:flex;align-items:center;gap:8px;margin:2px 0 6px">🔈<input id="mVol" type="range" min="0" max="1" step="0.05" value="0.7" style="flex:1">🔊</div><div id="mList" style="overflow:auto;flex:1;min-height:60px;border-top:1px solid #dde;padding-top:6px"></div><label style="display:block;margin:8px 0 2px"><input type="checkbox" id="mSyncCb" checked> Partner ke saath sync</label><div style="display:flex;gap:8px;margin-top:6px"><button id="mBuilt" style="flex:1;padding:9px;border:0;border-radius:10px;background:#e6ece6">🎼 Built-in melody</button><button id="mClose" style="flex:1;padding:9px;border:0;border-radius:10px;background:#4caf50;color:#fff;font-weight:700">Done</button></div></div>';
+document.body.appendChild(mPanel);
+const $m = id => mPanel.querySelector("#" + id);
+function refreshMusicUI() {
+  bMusicBtn.classList.toggle("on", mPlaying || musicOn);
+  $m("mPlay").textContent = mPlaying ? "⏸" : "▶"; $m("mShuf").style.background = shuffle ? "#bfe6c0" : "#e6ece6"; $m("mBuilt").style.background = musicOn ? "#bfe6c0" : "#e6ece6";
+  $m("mNow").textContent = musicOn ? "🎼 Built-in melody chal rahi hai" : cur >= 0 && songs[cur] ? (mPlaying ? "▶ " : "⏸ ") + songs[cur].title : (songsLoaded ? (songs.length ? "Gaana chuno" : "Koi gaana nahi mila. Repo public hai? Folder: " + REPO.p) : "Gaane load ho rahe hain...");
+  const L = $m("mList"); L.innerHTML = "";
+  songs.forEach((s, i) => { const b = document.createElement("button"); b.textContent = (i === cur && mPlaying ? "🔊 " : "🎵 ") + s.title; b.style.cssText = "display:block;width:100%;text-align:left;padding:9px 10px;margin:3px 0;border:0;border-radius:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:" + (i === cur ? "#d8f1d9" : "#f1f4f1") + ";color:#223"; b.onclick = () => playSong(i); L.appendChild(b); });
+}
+bMusicBtn.onclick = () => { mPanel.style.display = "flex"; if (!songsLoaded) loadSongs(); refreshMusicUI(); };
+$m("mClose").onclick = () => { mPanel.style.display = "none"; };
+$m("mReload").onclick = () => { songsLoaded = false; $m("mNow").textContent = "Reload ho raha hai..."; loadSongs(); };
+$m("mPlay").onclick = () => { if (mPlaying) pauseSong(); else if (cur >= 0) { toggleBuiltin(false); mPlaying = true; refreshMusicUI(); bgm.play().catch(() => {}); sendMusic(); } else if (songs.length) playSong(0); };
+$m("mPrev").onclick = () => nextSong(-1); $m("mNext").onclick = () => nextSong(1);
+$m("mShuf").onclick = () => { shuffle = !shuffle; refreshMusicUI(); };
+$m("mVol").oninput = e => { bgm.volume = +e.target.value; };
+$m("mSyncCb").onchange = e => { mSync = e.target.checked; if (mSync) sendMusic(); };
+$m("mBuilt").onclick = () => { if (!musicOn) { bgm.pause(); mPlaying = false; } toggleBuiltin(); };
+{ const sk = $m("mSeek"); sk.onpointerdown = () => { sk.dataset.drag = "1"; }; sk.onchange = () => { delete sk.dataset.drag; if (cur >= 0) { bgm.currentTime = +sk.value; sendMusic(); } }; }
 
 // --- Fullscreen Horizontal ---
 document.getElementById("bFull").onclick = async () => {
@@ -1649,11 +1858,28 @@ document.getElementById("bTime").onclick = () => applyTime((timeMode + 1) % 3, t
 
 // --- Player & Boat Seating Logic ---
 const myId = "p-" + Math.random().toString(36).slice(2, 7);
-const player = { x: 0, y: getTerrainHeight(0, 14), vy: 0, z: 14, yaw: 0, pitch: -0.2, bob: 0, grounded: true, sitting: false, swing: false, boat: false, boatSlot: 0, dancing: false, holding: false, sleeping: false, wheelCar: -1, cartSlot: -1, balloonSlot: -1 };
+const player = { x: 0, y: getTerrainHeight(0, 14), vy: 0, z: 14, yaw: 0, pitch: -0.2, bob: 0, grounded: true, sitting: false, swing: false, boat: false, boatSlot: 0, dancing: false, holding: false, sleeping: false, wheelCar: -1, cartSlot: -1, balloonSlot: -1, ss: -1, bath: false };
 let isBoatDriver = false;
 let pTarget = { x: 0, y: 0, z: 14, yaw: 0 };
 const bSit = document.getElementById("bSit"), zoneEl = document.getElementById("zoneName");
 let nearSeat = null;
+function enterBath() {
+  if (player.sleeping) return;
+  player.sitting = true; player.dancing = false; player.holding = false; player.swing = false; player.boat = false; player.wheelCar = -1; player.cartSlot = -1; player.balloonSlot = -1; player.ss = -1; player.vy = 0; player.act = null;
+  player.bath = true; player.x = HSPR.x; player.z = HSPR.z; player.yaw = 0; spawnHearts(HSPR.x, HSPR.z, true); addStars(1);
+  showToast("Garam paani mein relax ♨️😌 Bahar aane ke liye button dobara dabao");
+}
+function exitBath() {
+  player.bath = false; player.sitting = false; player.x = HSPR.x; player.z = HSPR.z + 4.6; player.y = getTerrainHeight(player.x, player.z); player.vy = 0; player.grounded = true;
+  showToast("Ahh, bahut maza aaya! 😌");
+}
+function sitSeesaw(slot) {
+  if (partner.visible && pTarget.ss === slot) slot = 1 - slot;
+  player.sitting = true; player.dancing = false; player.holding = false; player.swing = false; player.boat = false; player.wheelCar = -1; player.cartSlot = -1; player.balloonSlot = -1; player.vy = 0;
+  player.ss = slot; player.yaw = slot === 0 ? -Math.PI / 2 : Math.PI / 2; player.x = SSW.x + (slot ? 1.6 : -1.6); player.z = SSW.z;
+  bSit.textContent = "🚶 Stand";
+  showToast(partner.visible && pTarget.ss === 1 - slot ? "Partner ke saath seesaw 🛝💞" : "Seesaw pe baith gaye! Partner ko doosri side bulao 💞");
+}
 
 bSit.onclick = () => {
   if (player.sleeping) return;
@@ -1668,8 +1894,9 @@ bSit.onclick = () => {
   } else if (nearSeat) {
     if (nearSeat.isCart) { sitCart(nearSeat.slot); return; }
     if (nearSeat.isBalloon) { sitBalloon(nearSeat.slot); return; }
+    if (nearSeat.isSeesaw) { sitSeesaw(nearSeat.slot); return; }
     player.sitting = true; player.dancing = false; player.holding = false;
-    player.swing = !!nearSeat.isSwing; player.boat = !!nearSeat.isBoat;
+    player.swing = !!nearSeat.isSwing; player.swIdx = nearSeat.sw || 0; player.boat = !!nearSeat.isBoat;
     if (player.boat) {
       player.boatSlot = nearSeat.slot;
       if (!boat.driverId) {
@@ -1682,7 +1909,7 @@ bSit.onclick = () => {
       }
     } else {
       player.x = nearSeat.x; player.z = nearSeat.z; player.yaw = nearSeat.yaw;
-      player.y = nearSeat.isSwing ? swingBaseY + 0.82 : getTerrainHeight(nearSeat.x, nearSeat.z);
+      player.y = nearSeat.isSwing ? swingSets[nearSeat.sw || 0].by + (swingSets[nearSeat.sw || 0].sy || 0.82) : getTerrainHeight(nearSeat.x, nearSeat.z);
       showToast("Seated on " + nearSeat.name + " ❤️");
     }
     bSit.textContent = "🚶 Stand";
@@ -1702,49 +1929,97 @@ document.getElementById("bHeart").onclick = () => { spawnHearts(player.x - Math.
 
 // --- PeerJS 2-Player Multiplayer + Voice Chat ---
 let peer = null, conn = null, roomId = null;
-let localStream = null, voiceCall = null, micOn = false;
+// Voice: har banda apna mic ek "outgoing" call me bhejta hai; partner ki call sirf receive hoti hai -> glare/double-call nahi.
+let localStream = null, voiceCall = null, inCall = null, micOn = false, micPending = null, voiceRetry = 0, voiceT = null, vCtx = null, remAn = null, remBuf = null, locAn = null, locBuf = null;
 const bMic = document.getElementById("bMic");
 const remoteAudio = new Audio();
-remoteAudio.autoplay = true;
+remoteAudio.autoplay = true; remoteAudio.playsInline = true;
 let voiceVol = 1; try { const pv = parseFloat(localStorage.getItem("vj_pvol")); if (pv >= 0 && pv <= 1) voiceVol = pv; } catch (e) {}
 remoteAudio.volume = voiceVol;
+const voiceSdp = s => s.replace(/(a=fmtp:\d+ [^\r\n]*minptime=[^\r\n]*)/g, m => /maxaveragebitrate/.test(m) ? m : m + ";maxaveragebitrate=40000;stereo=0");
+const vPill = document.createElement("div"); vPill.className = "pill"; vPill.style.display = "none"; vPill.textContent = "🔊 Partner speaking"; document.querySelector(".hud").appendChild(vPill);
 
-function attachCall(call) {
-  voiceCall = call;
-  call.on("stream", stream => {
-    remoteAudio.srcObject = stream;
-    remoteAudio.play().catch(() => showToast("Tap screen to hear partner 🔊"));
-  });
-  call.on("close", () => { voiceCall = null; });
+function micUI() {
+  bMic.classList.toggle("on", micOn);
+  const live = !!(voiceCall && voiceCall.open);
+  bMic.textContent = !micOn ? "🎤 Mic Off" : !(conn && conn.open) ? "🎙️ Mic On (wait)" : live ? "🎙️ Mic On" : "🎙️ Connecting…";
 }
+function getVCtx() { if (!vCtx) { try { vCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (vCtx && vCtx.state === "suspended") vCtx.resume().catch(() => {}); return vCtx; }
+function mkAnalyser(stream) { const c = getVCtx(); if (!c) return null; try { const an = c.createAnalyser(); an.fftSize = 512; c.createMediaStreamSource(stream).connect(an); return an; } catch (e) { return null; } }
+function lvl(an, buf) { an.getByteTimeDomainData(buf); let m = 0; for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i] - 128); if (v > m) m = v; } return m / 128; }
+setInterval(() => {
+  vPill.style.display = remAn && inCall && lvl(remAn, remBuf) > 0.06 ? "inline-flex" : "none";
+  bMic.style.boxShadow = locAn && micOn && lvl(locAn, locBuf) > 0.08 ? "0 0 0 3px rgba(74,222,128,.8)" : "";
+}, 160);
 
-async function startMic() {
-  if (localStream) return localStream;
-  try {
-    localStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true }
-    });
-    return localStream;
-  } catch (e) {
-    showToast("Mic permission allow karo 🎤");
-    return null;
-  }
+function playRemote() {
+  const p = remoteAudio.play();
+  if (p && p.catch) p.catch(() => { showToast("Screen ek baar tap karo, partner ki awaaz aayegi 🔊"); addEventListener("pointerdown", () => { remoteAudio.play().catch(() => {}); getVCtx(); }, { once: true }); });
+}
+function attachIncoming(call) {
+  if (inCall && inCall !== call) { try { inCall.close(); } catch (e) {} }
+  inCall = call;
+  call.on("stream", stream => { remoteAudio.srcObject = stream; playRemote(); remAn = mkAnalyser(stream); if (remAn) remBuf = new Uint8Array(remAn.fftSize); });
+  call.on("close", () => { if (inCall === call) { inCall = null; remAn = null; } });
+  call.on("error", () => {});
+}
+function killCall() { clearTimeout(voiceT); const c = voiceCall; voiceCall = null; if (c) { try { c.close(); } catch (e) {} } }
+function retryVoice() {
+  clearTimeout(voiceT); if (!micOn) return;
+  if (++voiceRetry > 8) { voiceRetry = 0; showToast("Voice connect nahi ho paa raha — Mic off/on karke dekho 🎧"); micUI(); return; }
+  voiceT = setTimeout(dialVoice, Math.min(8000, 700 * voiceRetry)); micUI();
+}
+function dialVoice() {
+  clearTimeout(voiceT);
+  if (!micOn || !localStream || !peer || !conn || !conn.open) { micUI(); return; }
+  if (voiceCall && voiceCall.open) return;
+  killCall();
+  let call = null; try { call = peer.call(conn.peer, localStream, { sdpTransform: voiceSdp }); } catch (e) {}
+  if (!call) { retryVoice(); return; }
+  voiceCall = call; const mine = call; let bad = 0;
+  call.on("close", () => { if (voiceCall === mine) { voiceCall = null; micUI(); retryVoice(); } });
+  call.on("error", () => { if (voiceCall === mine) { voiceCall = null; retryVoice(); } });
+  const iv = setInterval(() => {   // connection health watchdog
+    if (voiceCall !== mine) { clearInterval(iv); return; }
+    const pc = mine.peerConnection, s = pc && pc.iceConnectionState;
+    if (s === "connected" || s === "completed") { bad = 0; voiceRetry = 0; micUI(); }
+    else if (s === "failed" || s === "closed" || (s === "disconnected" && ++bad > 3)) { clearInterval(iv); voiceCall = null; try { mine.close(); } catch (e) {} micUI(); retryVoice(); }
+  }, 1500);
+  voiceT = setTimeout(() => { if (voiceCall === mine && !mine.open) { clearInterval(iv); voiceCall = null; try { mine.close(); } catch (e) {} retryVoice(); } }, 12000);
+  micUI();
+}
+function voiceOnOpen() { voiceRetry = 0; if (micOn && localStream) setTimeout(dialVoice, 900); micUI(); }
+function voiceOnClose() { killCall(); if (inCall) { try { inCall.close(); } catch (e) {} inCall = null; } remAn = null; micUI(); }
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; getVCtx(); if (remoteAudio.srcObject && remoteAudio.paused) playRemote(); if (micOn && conn && conn.open && !(voiceCall && voiceCall.open)) dialVoice(); });
+
+function startMic() {
+  if (localStream && localStream.getAudioTracks().some(t => t.readyState === "live")) return Promise.resolve(localStream);
+  if (micPending) return micPending;
+  const run = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showToast("Is browser me mic support nahi (https ya localhost chahiye) 🎤"); return null; }
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      localStream = s; locAn = null;
+      s.getAudioTracks().forEach(t => { t.onended = () => { if (localStream === s) { localStream = null; locAn = null; micOn = false; killCall(); micUI(); showToast("Mic band ho gaya (device hata ya permission gayi) 🎤"); } }; });
+      return s;
+    } catch (e) {
+      showToast(e && e.name === "NotFoundError" ? "Mic nahi mila 🎤 — device check karo" : e && e.name === "NotReadableError" ? "Mic kisi aur app me use ho raha hai 🎤" : "Mic permission allow karo 🎤");
+      return null;
+    }
+  };
+  micPending = run().finally(() => { micPending = null; });
+  return micPending;
 }
 
 bMic.onclick = async () => {
   if (!peer) { showToast("Pehle Invite se room banao ya join karo"); return; }
-  const stream = await startMic();
-  if (!stream) return;
-
-  micOn = !micOn;
-  stream.getAudioTracks().forEach(t => (t.enabled = micOn));
-  bMic.textContent = micOn ? "🎙️ Mic On" : "🎤 Mic Off";
-  bMic.classList.toggle("on", micOn);
-
-  if (micOn && conn && conn.open && !voiceCall) {
-    attachCall(peer.call(conn.peer, stream));
-  }
-  showToast(micOn ? "Voice chat ON 🎙️" : "Mic muted 🔇");
+  if (micOn) { micOn = false; if (localStream) localStream.getAudioTracks().forEach(t => (t.enabled = false)); micUI(); showToast("Mic muted 🔇"); return; }
+  const s = await startMic(); if (!s) return;
+  micOn = true; s.getAudioTracks().forEach(t => (t.enabled = true));
+  if (!locAn) { locAn = mkAnalyser(s); if (locAn) locBuf = new Uint8Array(locAn.fftSize); }
+  voiceRetry = 0; micUI();
+  if (conn && conn.open) { if (!(voiceCall && voiceCall.open)) dialVoice(); showToast("Voice chat ON 🎙️"); }
+  else showToast("Mic ready 🎙️ — partner judte hi voice chalu ho jayegi");
 };
 
 const dotEl = document.getElementById("dot"), statusEl = document.getElementById("status");
@@ -1755,7 +2030,7 @@ function shareUrl(id) { return location.href.split("?")[0].split("#")[0] + "?roo
 function setConnUI(ok, txt) { dotEl.classList.toggle("on", ok); statusEl.textContent = txt; partner.visible = ok; }
 function setupConn(c) {
   conn = c;
-  conn.on("open", () => { rejoinN = 0; clearTimeout(rejoinT); conn.send({ type: "look", i: myLook }); for (let k = 0; k < 2; k++) { if (cart.occ[k] === myId) sendCartSeat(k, myId); if (balloon.occ[k] === myId) sendBalloonSeat(k, myId); } setTimeout(shareMovie, 1200); setConnUI(true, "Partner joined ❤️"); modal.classList.remove("open"); showToast("Connected! ✨"); });
+  conn.on("open", () => { rejoinN = 0; clearTimeout(rejoinT); conn.send({ type: "look", i: myLook }); for (let k = 0; k < 2; k++) { if (cart.occ[k] === myId) sendCartSeat(k, myId); if (balloon.occ[k] === myId) sendBalloonSeat(k, myId); } setTimeout(shareMovie, 1200); setTimeout(sendMusic, 1500); voiceOnOpen(); window.MG && MG.onOpen(); setConnUI(true, "Partner joined ❤️"); modal.classList.remove("open"); showToast("Connected! ✨"); });
   conn.on("data", d => {
     if (d.type === "pos") pTarget = d;
     else if (d.type === "look") setPartnerLook(d.i);
@@ -1763,6 +2038,7 @@ function setupConn(c) {
     else if (d.type === "party") setParty(d.on, false);
     else if (d.type === "seek") seek(d.d, false);
     else if (d.type === "act") remoteAct(d);
+    else if (d.type === "music") onMusic(d);
     else if (d.type === "cart") { cart.tx = d.x; cart.tz = d.z; cart.tyaw = d.yaw; }
     else if (d.type === "cartSeat") { cart.occ[d.slot] = d.id; }
     else if (d.type === "balloon") { balloon.tx = d.x; balloon.ty = d.y; balloon.tz = d.z; }
@@ -1775,9 +2051,11 @@ function setupConn(c) {
     else if (d.type === "ball") throwBall(d.x, d.y, d.z, d.vx, d.vy, d.vz, false);
     else if (d.type === "time") applyTime(d.m, false);
     else if (d.type === "score") { score = d.s; scoreEl.textContent = score; }
+    else if (d.type === "mg") { window.MG && MG.recv(d); }
+    else if (d.type === "gp") { window.GAL && GAL.recv(d); }
     else if (d.type === "chat") { showToast("Partner: " + d.msg); sfx("ding"); spawnBubble(d.msg, partner.position.x, partner.position.y + 2.1, partner.position.z); }
   });
-  conn.on("close", () => { if (conn !== c) return; scheduleRejoin(); if (vCall) { try { vCall.close(); } catch (e) {} vCall = null; } if (vRemote) { vEl = null; vRemote = false; scrMat.map = scrMat.userData.tex0; scrMat.needsUpdate = true; scrMesh.scale.set(1, 1, 1); } setConnUI(false, "Partner left"); conn = null; if (boat.driverId && boat.driverId !== myId) boat.driverId = null; for (let k = 0; k < 2; k++) { if (cart.occ[k] && cart.occ[k] !== myId) cart.occ[k] = null; if (balloon.occ[k] && balloon.occ[k] !== myId) balloon.occ[k] = null; } });
+  conn.on("close", () => { if (conn !== c) return; scheduleRejoin(); voiceOnClose(); window.MG && MG.onClose(); if (vCall) { try { vCall.close(); } catch (e) {} vCall = null; } if (vRemote) { vEl = null; vRemote = false; scrMat.map = scrMat.userData.tex0; scrMat.needsUpdate = true; scrMesh.scale.set(1, 1, 1); } setConnUI(false, "Partner left"); conn = null; if (boat.driverId && boat.driverId !== myId) boat.driverId = null; for (let k = 0; k < 2; k++) { if (cart.occ[k] && cart.occ[k] !== myId) cart.occ[k] = null; if (balloon.occ[k] && balloon.occ[k] !== myId) balloon.occ[k] = null; } });
 }
 let joinTarget = null, hostId = null, rejoinN = 0, rejoinT = null, hostTry = 0;
 try { hostId = sessionStorage.getItem("vj_hid"); } catch (e) {}
@@ -1833,12 +2111,9 @@ function initPeer(joinId) {
       });
       return;
     }
-    const stream = await startMic();
-    if (!stream) return;
-    stream.getAudioTracks().forEach(t => (t.enabled = micOn));
-    call.answer(stream);
-    attachCall(call);
-    showToast("Partner connected on voice! 🎧");
+    call.answer();   // receive-only; mera mic meri apni outgoing call se jata hai
+    attachIncoming(call);
+    showToast("Partner voice connected 🎧");
   });
 }
 { let saved = null; try { saved = sessionStorage.getItem("vj_join"); } catch (e) {}
@@ -1869,7 +2144,8 @@ function sendMsg() { const txt = msgIn.value.trim(); if (!txt) return; msgIn.val
 document.getElementById("bSend").onclick = sendMsg;
 msgIn.addEventListener("keydown", e => { if (e.key === "Enter") sendMsg(); });
 
-document.getElementById("bView").onclick = e => { tp = !tp; e.target.textContent = tp ? "📷 3rd" : "👁️ 1st"; };
+let fr = false;
+document.getElementById("bView").onclick = e => { if (!tp) { tp = true; fr = false; } else if (!fr) fr = true; else { fr = false; tp = false; } e.target.textContent = !tp ? "👁️ 1st" : fr ? "🤳 Front" : "📷 3rd"; showToast(!tp ? "1st person view" : fr ? "Front camera (face view, wide angle) 🤳" : "3rd person view"); };
 function applyLook(i) {
   myLook = i; const n = mkAv(myLook); n.position.copy(me.position); n.rotation.copy(me.rotation); n.visible = me.visible; scene.remove(me); disposeAv(me); me = n; scene.add(n);
   try { localStorage.setItem("vj_look", String(i)); } catch (e) {}
@@ -1931,15 +2207,44 @@ const endJoy = e => {
 };
 joyEl.addEventListener("pointerup", endJoy); joyEl.addEventListener("pointercancel", endJoy);
 
-dom.addEventListener("pointerdown", e => { dom.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+// --- Camera look: smooth touch-look, flick inertia, sensitivity, double-tap level ---
+const LOOK = { sens: 1, invY: false, ry: 0, rp: 0, vx: 0, vy: 0 };
+try { const ls = JSON.parse(localStorage.getItem("vj_look") || "{}"); if (ls.sens >= 0.4 && ls.sens <= 2.5) LOOK.sens = ls.sens; LOOK.invY = !!ls.invY; } catch (e) {}
+const saveLook = () => { try { localStorage.setItem("vj_look", JSON.stringify({ sens: LOOK.sens, invY: LOOK.invY })); } catch (e) {} };
+const touchScale = () => Math.max(0.7, Math.min(1.35, 520 / Math.min(innerWidth, innerHeight)));
+let lastTapT = 0;
+dom.addEventListener("pointerdown", e => {
+  try { dom.setPointerCapture(e.pointerId); } catch (x) {}
+  const touch = e.pointerType === "touch" || e.pointerType === "pen";
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t0: e.timeStamp, lt: e.timeStamp, touch, moved: !touch, vx: 0, vy: 0 });
+  LOOK.vx = LOOK.vy = 0;
+});
 dom.addEventListener("pointermove", e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
-  player.yaw -= (e.clientX - p.x) * 0.005;
-  player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch - (e.clientY - p.y) * 0.004));
-  p.x = e.clientX; p.y = e.clientY;
+  const co = (e.getCoalescedEvents && e.getCoalescedEvents()) || [], list = co.length ? co : [e];
+  let dx = 0, dy = 0; for (const ev of list) { dx += ev.clientX - p.x; dy += ev.clientY - p.y; p.x = ev.clientX; p.y = ev.clientY; }
+  if (!p.moved) { if (Math.hypot(p.x - p.sx, p.y - p.sy) < 5) return; p.moved = true; dx = p.x - p.sx; dy = p.y - p.sy; }   // tiny dead-zone: taps don't shake the camera
+  if (p.touch) {
+    const k = touchScale() * LOOK.sens, rx = dx * 0.0056 * k, rp = dy * 0.0046 * k;
+    LOOK.ry += rx; LOOK.rp += rp;
+    const dtm = Math.max(1, e.timeStamp - p.lt) / 1000; p.lt = e.timeStamp; p.vx = p.vx * 0.6 + (rx / dtm) * 0.4; p.vy = p.vy * 0.6 + (rp / dtm) * 0.4;
+  } else {   // mouse: direct, no lag
+    player.yaw -= dx * 0.005 * LOOK.sens; player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch - (LOOK.invY ? -dy : dy) * 0.004 * LOOK.sens));
+  }
 });
-dom.addEventListener("pointerup", e => ptrs.delete(e.pointerId));
-dom.addEventListener("pointercancel", e => ptrs.delete(e.pointerId));
+const endLook = e => {
+  const p = ptrs.get(e.pointerId); if (!p) return; ptrs.delete(e.pointerId);
+  if (e.type !== "pointerup" || !p.touch) return;
+  if (!p.moved && e.timeStamp - p.t0 < 260) { if (e.timeStamp - lastTapT < 320) { player.pitch = -0.2; lastTapT = 0; } else lastTapT = e.timeStamp; }   // double-tap = camera seedha
+  else if (p.moved && e.timeStamp - p.lt < 70 && ptrs.size === 0) { LOOK.vx = Math.max(-6, Math.min(6, p.vx)); LOOK.vy = Math.max(-5, Math.min(5, p.vy)); }   // flick glide
+};
+dom.addEventListener("pointerup", endLook); dom.addEventListener("pointercancel", endLook);
+function applyLook(dt) {
+  if (LOOK.vx || LOOK.vy) { LOOK.ry += LOOK.vx * dt; LOOK.rp += LOOK.vy * dt; const d = Math.exp(-dt * 5.5); LOOK.vx *= d; LOOK.vy *= d; if (Math.hypot(LOOK.vx, LOOK.vy) < 0.1) LOOK.vx = LOOK.vy = 0; }
+  const a = 1 - Math.exp(-dt * 32), my = LOOK.ry * a, mp = LOOK.rp * a; LOOK.ry -= my; LOOK.rp -= mp;
+  if (Math.abs(LOOK.ry) < 1e-4) LOOK.ry = 0; if (Math.abs(LOOK.rp) < 1e-4) LOOK.rp = 0;
+  if (my || mp) { player.yaw -= my; player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch - (LOOK.invY ? -mp : mp))); }
+}
 
 function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize();
@@ -1990,6 +2295,14 @@ for (const [id, key] of [["oSh", "shadows"], ["oPe", "petals"], ["oFp", "fps"]])
   const card = setPanel.firstElementChild, box = document.createElement("div");
   box.innerHTML = '<p style="margin:10px 0 4px"><b>🔊 Sound volume</b> <span id="vSfxT" style="float:right;color:#567"></span></p><input id="vSfx" type="range" min="0" max="100" step="1" style="width:100%;touch-action:auto"><p style="margin:10px 0 4px"><b>🎙️ Partner voice</b> <span id="vVoiceT" style="float:right;color:#567"></span></p><input id="vVoice" type="range" min="0" max="100" step="1" style="width:100%;touch-action:auto">';
   card.insertBefore(box, card.children[1]);
+  { const lb = document.createElement("div");
+    lb.innerHTML = '<p style="margin:10px 0 4px"><b>👆 Touch look speed</b> <span id="lkT" style="float:right;color:#567"></span></p><input id="lkS" type="range" min="40" max="250" step="5" style="width:100%;touch-action:auto"><label style="display:block;margin:6px 0"><input type="checkbox" id="lkInv"> Up/down ulta (invert Y)</label><p style="margin:0 0 4px;font-size:12px;color:#567">Double-tap = camera seedha · swipe chhodne par thoda glide hota hai.</p>';
+    card.insertBefore(lb, card.children[2]);
+    const s = lb.querySelector("#lkS"), t = lb.querySelector("#lkT"), iv = lb.querySelector("#lkInv");
+    s.value = Math.round(LOOK.sens * 100); t.textContent = s.value + "%"; iv.checked = LOOK.invY;
+    s.oninput = () => { LOOK.sens = s.value / 100; t.textContent = s.value + "%"; saveLook(); };
+    iv.onchange = () => { LOOK.invY = iv.checked; saveLook(); };
+    s.addEventListener("keydown", e => e.stopPropagation()); }
   const a = box.querySelector("#vSfx"), b = box.querySelector("#vVoice"), at = box.querySelector("#vSfxT"), bt = box.querySelector("#vVoiceT");
   const show = () => { at.textContent = Math.round(SFX.getVolume() * 100) + "%"; bt.textContent = Math.round(voiceVol * 100) + "%"; };
   a.value = Math.round(SFX.getVolume() * 100); b.value = Math.round(voiceVol * 100); show();
@@ -2015,7 +2328,7 @@ function shadowGov(rdt) {
   else if (shEvery === 2 && f > 110) shEvery = 1;
 }
 function loop(now) {
-  const rawDt = (now - last) / 1000, dt = Math.min(0.05, rawDt); last = now; adaptRes(rawDt); shadowGov(rawDt); const t = now / 1000;
+  const rawDt = (now - last) / 1000, dt = Math.min(0.05, rawDt); last = now; adaptRes(rawDt); shadowGov(rawDt); const t = now / 1000; applyLook(dt);
   { const wp = waterGeo.attributes.position;
     for (let i = 0; i < wp.count; i++) { const x = waterBase[i * 2], z = waterBase[i * 2 + 1]; wp.setY(i, Math.sin(x * 0.6 + t * 1.5) * 0.045 + Math.cos(z * 0.75 + t * 1.2) * 0.045 + Math.sin((x + z) * 1.3 + t * 2.2) * 0.02); }
     wp.needsUpdate = true; }
@@ -2025,11 +2338,12 @@ function loop(now) {
   sun.position.set(player.x - 30, 48, player.z - 25); sun.target.position.set(player.x, 0, player.z);
   for (const s of smokes) { const q = (t * 0.25 + s.ph) % 1; s.m.position.set(s.x + q * 0.9 + Math.sin(t + s.ph * 6) * 0.15, s.y0 + q * 3, s.z); s.m.scale.setScalar(0.5 + q * 1.4); s.m.material.opacity = 0.55 * (1 - q); }
 
-  const swingAngle = Math.sin(t * 1.5) * 0.34;
-  swingRopeGroup.rotation.x = swingAngle;
-  const swingOffsetZ = -Math.sin(swingAngle) * SW_L;
-  const swingOffsetY = (1 - Math.cos(swingAngle)) * SW_L;
+  for (const ss of swingSets) { ss.ang = Math.sin(t * (ss.fq || 1.5) + ss.ph) * (ss.amp || 0.34); ss.rope.rotation.x = ss.ang; }
+  const curSw = swingSets[player.swIdx || 0], swingAngle = curSw.ang;
+  const swingOffsetZ = -Math.sin(swingAngle) * curSw.L;
+  const swingOffsetY = (1 - Math.cos(swingAngle)) * curSw.L;
   const boatBobY = Math.sin(t * 1.8) * 0.06;
+  if (!player.sitting) { player.ss = -1; player.bath = false; }
 
   let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y;
   let s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
@@ -2131,6 +2445,8 @@ function loop(now) {
   const bSeat0 = getBoatSeatWorld(0), bSeat1 = getBoatSeatWorld(1);
   const ALL_SEATS = [
     ...STATIC_SEATS,
+    { x: SSW.x - 1.6, z: SSW.z, yaw: -Math.PI / 2, name: "Seesaw (Left)", isSeesaw: true, slot: 0 },
+    { x: SSW.x + 1.6, z: SSW.z, yaw: Math.PI / 2, name: "Seesaw (Right)", isSeesaw: true, slot: 1 },
     { x: bSeat0.x, z: bSeat0.z, yaw: boat.yaw, name: "Rowboat Front", isBoat: true, slot: 0 },
     { x: bSeat1.x, z: bSeat1.z, yaw: boat.yaw, name: "Rowboat Back", isBoat: true, slot: 1 },
     { ...getCartSeatWorld(0), yaw: cart.yaw, name: "Golf Cart (Driver)", isCart: true, slot: 0 },
@@ -2141,15 +2457,20 @@ function loop(now) {
   for (const st of ALL_SEATS) { const d = Math.hypot(player.x - st.x, player.z - st.z); if (d < minSD) { minSD = d; nearSeat = st; } }
   bSit.style.display = (player.sitting || nearSeat) ? "inline-block" : "none"; bSit.textContent = player.sitting ? "🚶 Stand" : "🪑 Sit"; bWS.style.display = (player.wheelCar >= 0 || player.cartSlot >= 0 || player.balloonSlot >= 0) ? "inline-block" : "none";
   zoneEl.textContent = getZoneName(player.x, player.z);
-  nearSpot = null; if (!player.sitting) for (const sp of SPOTS) if (Math.hypot(player.x - sp.x, player.z - sp.z) < sp.r) nearSpot = sp;
+  nearSpot = null; if (!player.sitting || player.bath) for (const sp of SPOTS) if (Math.hypot(player.x - sp.x, player.z - sp.z) < sp.r) nearSpot = sp;
   if (nearSpot) zoneEl.textContent = nearSpot.n;
   bAct.style.display = nearSpot ? "inline-block" : "none"; seekBox.style.display = nearSpot && nearSpot.n === "Moonlight Cinema" && vEl ? "flex" : "none"; if (nearSpot) bAct.textContent = typeof nearSpot.b === "function" ? nearSpot.b() : nearSpot.b;
   if (!(frame++ % 6)) drawMini(); for (const fn of spotAnim) fn(now / 1000);
 
   let camX = player.x, camZ = player.z, camY = player.y;
   if (player.swing) {
-    camZ = swingBaseZ + swingOffsetZ;
-    camY = (swingBaseY + 0.82) + swingOffsetY;
+    camZ = curSw.bz + swingOffsetZ;
+    camY = (curSw.by + (curSw.sy || 0.82)) + swingOffsetY;
+  } else if (player.bath) {
+    camX = HSPR.x; camZ = HSPR.z; camY = HSPR.y + 0.41 - 0.62 + Math.sin(t * 1.5) * 0.015; player.x = camX; player.z = camZ; player.y = camY;
+  } else if (player.ss >= 0) {
+    const sg = player.ss ? 1 : -1;
+    camX = SSW.x + sg * 1.6 * Math.cos(SSW.ang); camZ = SSW.z; camY = SSW.base + 0.07 + sg * 1.6 * Math.sin(SSW.ang) - 0.47; player.x = camX; player.z = camZ; player.y = camY;
   } else if (player.wheelCar >= 0 && ferris) {
     const wp = wheelCarPos(player.wheelCar);
     camX = wp.x; camZ = wp.z; camY = wp.y - 1.8; player.x = camX; player.z = camZ; player.y = camY;
@@ -2173,6 +2494,12 @@ function loop(now) {
     if (inH) { cx = Math.max(HX1 + 0.6, Math.min(HX2 - 0.6, cx)); cz = Math.max(HZ1 + 0.6, Math.min(HZ2 - 0.6, cz)); }
     let cy = Math.max(camY + 1.25 - Math.sin(player.pitch) * D, getTerrainHeight(cx, cz) + 0.5, 0.3); if (inH) cy = Math.min(cy, 3.0);
     cam.position.set(cx, cy, cz); cam.rotation.set(player.pitch, player.yaw, 0);
+    if (fr) {
+      const FD = inH ? 2.3 : 3.4; let fx2 = camX - Math.sin(player.yaw) * FD, fz2 = camZ - Math.cos(player.yaw) * FD;
+      if (inH) { fx2 = Math.max(HX1 + 0.6, Math.min(HX2 - 0.6, fx2)); fz2 = Math.max(HZ1 + 0.6, Math.min(HZ2 - 0.6, fz2)); }
+      let fy2 = Math.max(camY + 1.55, getTerrainHeight(fx2, fz2) + 0.6, 0.3); if (inH) fy2 = Math.min(fy2, 3.0);
+      cam.position.set(fx2, fy2, fz2); cam.rotation.set(-Math.atan2(fy2 - (camY + 1.25), FD), player.yaw + Math.PI, 0);
+    }
     if (curT < selfieUntil) {
       const sD = player.wheelCar >= 0 ? 9 : player.balloonSlot >= 0 ? 8 : player.cartSlot >= 0 ? 6.5 : 5.6, sH = sD * 0.4;
       const sx = camX - Math.sin(player.yaw) * sD, sz = camZ - Math.cos(player.yaw) * sD;
@@ -2183,23 +2510,24 @@ function loop(now) {
     cam.rotation.set(player.pitch, player.yaw, player.dancing ? Math.sin(t * 3.2) * 0.04 : 0);
   }
   me.visible = tp;
+  { const tf = fr && tp ? 98 : 62; if (Math.abs(cam.fov - tf) > 0.2) { cam.fov += (tf - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); } else if (cam.fov !== tf) { cam.fov = tf; cam.updateProjectionMatrix(); } }
   if (tp) {
     me.position.set(camX, camY - (player.boat ? 0.3 : 0), camZ);
     if (player.sleeping) me.rotation.set(-Math.PI / 2, Math.PI, 0); else me.rotation.set(player.swing ? swingAngle : 0, avYaw, 0);
     const am = !player.sleeping && player.act && curT < player.actUntil ? player.act : null;
-    animAvatar(me, player.sitting || player.holding || player.sleeping ? 0 : Math.min(1, Math.hypot(f, s)), t, player.sleeping ? "sleep" : am || (player.sitting ? "sit" : player.dancing ? "dance" : "walk"), dt, player.sitting);
+    animAvatar(me, player.sitting || player.holding || player.sleeping ? 0 : Math.min(1, Math.hypot(f, s)), t, player.sleeping ? "sleep" : player.bath ? "bath" : am || (player.sitting ? "sit" : player.dancing ? "dance" : "walk"), dt, player.sitting);
   }
 
   netT += dt;
   if (netT > 0.066 && conn && conn.open) {
-    netT = 0; conn.send({ type: "pos", x: +camX.toFixed(2), y: +camY.toFixed(2), z: +camZ.toFixed(2), yaw: +avYaw.toFixed(2), bt: player.boat ? 1 : 0, sl: player.sleeping ? 1 : 0, ac: (player.act && curT < player.actUntil) ? player.actId : -1, sa: player.swing ? +swingAngle.toFixed(3) : 0, sit: player.sitting ? 1 : 0, dn: player.dancing ? 1 : 0 });
+    netT = 0; conn.send({ type: "pos", x: +camX.toFixed(2), y: +camY.toFixed(2), z: +camZ.toFixed(2), yaw: +avYaw.toFixed(2), bt: player.boat ? 1 : 0, sl: player.sleeping ? 1 : 0, ac: (player.act && curT < player.actUntil) ? player.actId : -1, sa: player.swing ? +swingAngle.toFixed(3) : 0, sit: player.sitting ? 1 : 0, dn: player.dancing ? 1 : 0, ss: player.sitting ? player.ss : -1, bh: player.bath ? 1 : 0 });
   }
   if (partner.visible) {
     const k = Math.min(1, dt * 10), ox = partner.position.x, oz = partner.position.z;
     partner.position.x += (pTarget.x - ox) * k; partner.position.y += (pTarget.y - (pTarget.bt ? 0.3 : 0) - partner.position.y) * k; partner.position.z += (pTarget.z - oz) * k;
     const pv = Math.hypot(partner.position.x - ox, partner.position.z - oz) / Math.max(dt, 0.001);
     if (pTarget.sl) partner.rotation.set(-Math.PI / 2, Math.PI, 0); else { partner.rotation.x = pTarget.sa || 0; let dy = pTarget.yaw - partner.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); partner.rotation.y += dy * Math.min(1, dt * 12); }
-    animAvatar(partner, Math.min(1, pv / 4), t, pTarget.sl ? "sleep" : (pTarget.ac >= 0 && ACTS[pTarget.ac]) ? ACTS[pTarget.ac].pose : pTarget.sit ? "sit" : pTarget.dn ? "dance" : "walk", dt, !!pTarget.sit);
+    animAvatar(partner, Math.min(1, pv / 4), t, pTarget.sl ? "sleep" : pTarget.bh ? "bath" : (pTarget.ac >= 0 && ACTS[pTarget.ac]) ? ACTS[pTarget.ac].pose : pTarget.sit ? "sit" : pTarget.dn ? "dance" : "walk", dt, !!pTarget.sit);
   }
 
   const fa = jugnu.geometry.attributes.position.array;
@@ -2235,10 +2563,461 @@ function loop(now) {
 
   if ((shCnt++ % (isMobile ? Math.max(2, shEvery) : shEvery)) === 0) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, cam);
-  if (shotReq) { shotReq = false; sfx("shutter"); renderer.domElement.toBlob(b => { if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "date-memory-" + Date.now() + ".png"; a.click(); }); }
+  if (shotReq) { shotReq = false; sfx("shutter"); const cv = renderer.domElement; cv.toBlob(b => { if (b && window.GAL) GAL.add(b, "me"); }, "image/jpeg", 0.92); if (!window.GAL || GAL.autoDl) cv.toBlob(b => { if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "date-memory-" + Date.now() + ".png"; a.click(); }); }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+</script>
+<script>
+/* ===== Valley add-ons: Mini games (TTT / Antakshari buzzer / Star race) + Selfie gallery ===== */
+(function () {
+"use strict";
+try {
+const $ = (s, r) => (r || document).querySelector(s);
+const online = () => !!(typeof conn !== "undefined" && conn && conn.open);
+const send = o => { try { if (online()) conn.send(o); } catch (e) {} };
+const toast = t => { try { showToast(t); } catch (e) {} };
+const snd = n => { try { sfx(n); } catch (e) {} };
+const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
+const myPeer = () => (typeof peer !== "undefined" && peer && peer.id) || "";
+
+/* ---------- styles ---------- */
+const st = document.createElement("style");
+st.textContent = `
+.vjOv{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(12,18,10,.78);z-index:31;padding:12px;touch-action:auto}
+.vjOv.open{display:flex}
+.vjBox{position:relative;background:#23321d;border:1px solid rgba(220,245,200,.32);border-radius:20px;padding:16px;width:min(94vw,420px);max-height:92dvh;overflow:auto;text-align:center;color:#fff;touch-action:pan-y;font:600 14px system-ui,sans-serif;box-sizing:border-box}
+.vjBox h3{margin:0 0 4px;font-size:18px;color:#fef08a;padding:0 28px}
+.vjBox .sub{font-size:12px;opacity:.88;margin:0 0 10px;font-weight:500}
+.vjX{position:absolute;right:10px;top:8px;padding:4px 10px}
+.vjCard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border-radius:16px;margin:8px 0;background:rgba(132,204,22,.18);border:1px solid rgba(220,245,200,.4)}
+.vjCard b{display:block;font-size:15px}.vjCard span{font-size:12px;opacity:.85;font-weight:500}.vjCard i{font-style:normal;font-size:28px}
+.vjRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.vjBtn{padding:10px 16px;border-radius:12px}
+.vjG{background:#16a34a;border-color:#4ade80}.vjY{background:#ca8a04;border-color:#fef08a}.vjR{background:#b91c1c;border-color:#fca5a5}
+.vjScore{display:flex;justify-content:space-around;gap:6px;margin:6px 0;font-size:13px}
+.vjScore div{padding:5px 10px;border-radius:12px;background:rgba(0,0,0,.28)}
+.vjStat{font-size:15px;margin:6px 0}
+.ttt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px auto;width:min(72vw,270px)}
+.ttt button{aspect-ratio:1;font-size:34px;padding:0;border-radius:14px;background:rgba(22,34,18,.78)}
+.ttt button:disabled{opacity:1;color:#fff}
+.ttt button.w{background:rgba(250,204,21,.45);border-color:#fde047}
+.buzz{width:min(50vw,180px);aspect-ratio:1;border-radius:50%;font-size:26px;margin:10px auto;display:block;background:radial-gradient(circle at 35% 30%,#fca5a5,#dc2626 60%,#7f1d1d);border:4px solid #fecaca;box-shadow:0 6px 0 #7f1d1d;padding:0}
+.buzz:disabled{filter:grayscale(.85) brightness(.6);box-shadow:none}
+.buzz:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 #7f1d1d}
+.letter{font-size:76px;line-height:1.15;color:#fef08a;text-shadow:0 3px 0 rgba(0,0,0,.4)}
+.big{font-size:56px;line-height:1.2}
+#raceHud{position:fixed;left:12px;top:calc(256px + env(safe-area-inset-top,0px));z-index:9;display:none;align-items:center;gap:8px;padding:6px 10px;border-radius:16px;background:rgba(22,34,18,.8);border:1px solid rgba(250,204,21,.65);font-size:12px}
+#raceArr{display:inline-block;font-size:26px;line-height:1;color:#fde047;transition:transform .08s linear;width:28px;text-align:center}
+#raceHud button{padding:3px 8px}
+.gTop{display:flex;flex-direction:column;gap:2px;align-items:flex-start;font-size:12px;margin:4px 0 2px;font-weight:500}
+.gTop label{display:flex;gap:6px;align-items:center}
+.gGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.gGrid div{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#141f11}
+.gGrid img{width:100%;height:100%;object-fit:cover;display:block}
+.gGrid em{position:absolute;left:4px;bottom:3px;font-style:normal;font-size:12px;text-shadow:0 1px 2px #000}
+#gView{position:fixed;inset:0;display:none;flex-direction:column;background:rgba(5,8,4,.95);z-index:32;touch-action:pan-y;color:#fff}
+#gView.open{display:flex}
+#gView .gv{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#gView img{max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+#gView .bar{display:flex;justify-content:center;align-items:center;gap:8px;padding:10px 10px calc(12px + env(safe-area-inset-bottom,0px));flex-wrap:wrap}
+#gView .cap{text-align:center;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 4px;font-size:12px;opacity:.9}
+`;
+document.head.appendChild(st);
+
+function overlay(id, inner) {
+  const d = document.createElement("div"); d.className = "vjOv"; d.id = id;
+  d.innerHTML = '<div class="vjBox"><button class="vjX" data-a="close">✕</button>' + inner + '</div>';
+  document.body.appendChild(d);
+  d.addEventListener("pointerdown", e => e.stopPropagation());
+  d.addEventListener("click", e => { if (e.target === d) d.classList.remove("open"); });
+  d.querySelector(".vjX").onclick = () => d.classList.remove("open");
+  return d;
+}
+const anyOpen = () => document.querySelector(".vjOv.open, #gView.open");
+addEventListener("keydown", e => {
+  if (!anyOpen()) return;
+  if (e.code === "Escape") document.querySelectorAll(".vjOv.open, #gView.open").forEach(x => x.classList.remove("open"));
+  else if (GAL.viewOpen() && (e.code === "ArrowLeft" || e.code === "ArrowRight")) GAL.step(e.code === "ArrowLeft" ? -1 : 1);
+  e.stopImmediatePropagation();
+}, true);
+
+/* =====================================================================
+   MINI GAMES
+   ===================================================================== */
+const NAMES = { ttt: "Tic-Tac-Toe", buz: "Antakshari Buzzer", race: "Star Race" };
+const MG = window.MG = { g: null, ph: "menu", init: false, solo: false, S: {}, tok: 0, tos: [], tis: [], sc: { ttt: { me: 0, pa: 0, d: 0 } } };
+const gmOv = overlay("gmOv", '<div id="gmBody"></div>');
+gmOv.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b) MG.act(b.dataset.a, b.dataset.v); });
+
+const later = (fn, ms) => { const k = MG.tok; const id = setTimeout(() => { if (k === MG.tok) fn(); }, ms); MG.tos.push(id); return id; };
+const every = (fn, ms) => { const k = MG.tok; const id = setInterval(() => { if (k === MG.tok) fn(); else clearInterval(id); }, ms); MG.tis.push(id); return id; };
+
+function reset() {
+  MG.tok++; MG.tos.forEach(clearTimeout); MG.tis.forEach(clearInterval); MG.tos = []; MG.tis = [];
+  RACE.cleanup(); MG.g = null; MG.ph = "menu"; MG.S = {}; MG.solo = false; MG.init = false; MG.render();
+}
+MG.open = () => { gmOv.classList.add("open"); MG.render(); };
+MG.onOpen = () => { if (MG.ph === "menu") MG.render(); };
+MG.onClose = () => { if (MG.g && !MG.solo) { toast("Partner disconnect ho gaya — game ruk gaya"); reset(); } else MG.render(); };
+
+function invite(g) {
+  if (!online()) { toast("Pehle 🔗 Invite se partner ko connect karo (Star Race solo practice chalegi)"); return; }
+  MG.g = g; MG.ph = "wait"; MG.init = true; MG.S = {};
+  send({ type: "mg", g, a: "inv" }); MG.render();
+  later(() => { if (MG.ph === "wait") { toast("Partner ne jawab nahi diya"); reset(); } }, 30000);
+}
+
+MG.recv = d => {
+  if (d.a === "inv") {
+    if (MG.ph === "wait") { if (myPeer() && myPeer() < (online() ? conn.peer : "")) return; }   // both invited: lower id wins
+    else if (MG.ph !== "menu") { send({ type: "mg", g: d.g, a: "no", busy: true }); return; }
+    MG.tok++; MG.g = d.g; MG.ph = "ask"; MG.init = false; MG.S = {};
+    gmOv.classList.add("open"); MG.render(); snd("ding"); vib([60, 40, 60]); toast("🎮 Partner ne " + NAMES[d.g] + " ke liye bulaya!"); return;
+  }
+  if (d.a === "yes") { if (MG.ph === "wait" && MG.init) { MG.ph = "play"; GAMES[MG.g].begin(); MG.render(); } return; }
+  if (d.a === "no") { toast(d.busy ? "Partner abhi dusre game me hai" : "Partner ne mana kar diya 🙂"); reset(); return; }
+  if (d.a === "quit") { toast("Partner ne game chhod diya"); reset(); return; }
+  if (d.g === MG.g && MG.g && GAMES[MG.g]) GAMES[MG.g].recv(d);
+};
+
+MG.act = (a, v) => {
+  if (a === "close") { gmOv.classList.remove("open"); return; }
+  if (a === "pick") return invite(v);
+  if (a === "solo") { MG.g = "race"; MG.ph = "play"; MG.init = true; MG.solo = true; RACE.begin(); return; }
+  if (a === "yes") { send({ type: "mg", g: MG.g, a: "yes" }); MG.ph = "play"; MG.render(); return; }
+  if (a === "no") { send({ type: "mg", g: MG.g, a: "no" }); return reset(); }
+  if (a === "cancel" || a === "menu") { send({ type: "mg", g: MG.g, a: "quit" }); return reset(); }
+  const G = GAMES[MG.g]; if (G && G.act) G.act(a, v);
+};
+
+MG.render = () => {
+  const b = $("#gmBody"); if (!b) return;
+  if (MG.ph === "menu") {
+    const on = online();
+    b.innerHTML = '<h3>🎮 Mini Games</h3><p class="sub">' + (on ? "Partner connected ✅ — game chuno" : "Partner judne par 2-player games khulenge (🔗 Invite)") + '</p>' +
+      '<button class="vjCard" data-a="pick" data-v="ttt"><i>❌⭕</i><div><b>Tic-Tac-Toe</b><span>2 players · teen ek line banao</span></div></button>' +
+      '<button class="vjCard" data-a="pick" data-v="buz"><i>🔔</i><div><b>Antakshari Buzzer</b><span>Akshar aata hai, pehle buzz karo, gaana gao (voice chat on rakho 🎤)</span></div></button>' +
+      '<button class="vjCard" data-a="pick" data-v="race"><i>⭐</i><div><b>Star Race</b><span>Dono milke map par stars pakdo — jo pehle zyada pakde jeete</span></div></button>' +
+      '<div class="vjRow"><button class="vjBtn" data-a="solo">⭐ Star Race — solo practice</button></div>';
+  } else if (MG.ph === "wait") {
+    b.innerHTML = '<h3>⏳ Invite bheja</h3><p class="sub">' + NAMES[MG.g] + ' — partner ke "Accept" ka intezaar...</p><div class="vjRow"><button class="vjBtn" data-a="cancel">Cancel</button></div>';
+  } else if (MG.ph === "ask") {
+    b.innerHTML = '<h3>💌 Game invite</h3><p class="sub">Partner <b>' + NAMES[MG.g] + '</b> khelna chahta hai!</p><div class="vjRow"><button class="vjBtn vjG" data-a="yes">✅ Accept</button><button class="vjBtn vjR" data-a="no">Nahi</button></div>';
+  } else if (GAMES[MG.g]) GAMES[MG.g].render(b);
+};
+
+/* ---------- Tic-Tac-Toe ---------- */
+const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+const symE = s => (s === "X" ? "❌" : s === "O" ? "⭕" : "");
+const TTT = {
+  sym: () => (MG.init ? "X" : "O"),
+  begin() { TTT.fresh("X", 0); send({ type: "mg", g: "ttt", a: "new", first: "X", round: 0 }); },
+  fresh(first, round) { MG.S = { b: Array(9).fill(""), turn: first, w: null, line: null, over: false, round }; MG.render(); },
+  recv(d) { if (d.a === "new") TTT.fresh(d.first, d.round); else if (d.a === "mv" && MG.S.b) TTT.apply(+d.i, d.s); },
+  act(a, v) {
+    const S = MG.S; if (!S.b) return;
+    if (a === "cell") { const i = +v; if (!S.over && S.turn === TTT.sym() && !S.b[i]) { TTT.apply(i, TTT.sym()); send({ type: "mg", g: "ttt", a: "mv", i, s: TTT.sym() }); } }
+    else if (a === "rem" && S.over) { const r = S.round + 1, f = r % 2 ? "O" : "X"; TTT.fresh(f, r); send({ type: "mg", g: "ttt", a: "new", first: f, round: r }); }
+  },
+  apply(i, s) {
+    const S = MG.S; if (S.over || S.b[i] || S.turn !== s || i < 0 || i > 8) return;
+    S.b[i] = s; snd("click");
+    const L = LINES.find(l => l.every(k => S.b[k] === s));
+    if (L) {
+      S.over = true; S.w = s; S.line = L;
+      if (s === TTT.sym()) { MG.sc.ttt.me++; try { addStars(2); } catch (e) {} toast("Aap jeet gaye! 🎉 +2⭐"); }
+      else { MG.sc.ttt.pa++; toast("Partner jeet gaya 😄"); }
+    } else if (S.b.every(Boolean)) { S.over = true; MG.sc.ttt.d++; toast("Draw 🤝"); }
+    else S.turn = s === "X" ? "O" : "X";
+    MG.render();
+  },
+  render(b) {
+    const S = MG.S;
+    if (!S.b) { b.innerHTML = '<h3>❌⭕ Tic-Tac-Toe</h3><p class="sub">Shuru ho raha hai…</p>'; return; }
+    const my = TTT.sym(), sc = MG.sc.ttt;
+    const msg = S.over ? (S.w ? (S.w === my ? "🎉 Aap jeete!" : "😄 Partner jeeta") : "🤝 Draw") : (S.turn === my ? "👉 Aapki baari" : "⏳ Partner ki baari");
+    let g = ""; for (let i = 0; i < 9; i++) g += '<button data-a="cell" data-v="' + i + '" class="' + (S.line && S.line.includes(i) ? "w" : "") + '"' + (S.b[i] || S.over || S.turn !== my ? " disabled" : "") + '>' + symE(S.b[i]) + '</button>';
+    b.innerHTML = '<h3>❌⭕ Tic-Tac-Toe</h3><div class="vjScore"><div>Aap ' + symE(my) + ' <b>' + sc.me + '</b></div><div>Draw <b>' + sc.d + '</b></div><div>Partner ' + symE(my === "X" ? "O" : "X") + ' <b>' + sc.pa + '</b></div></div>' +
+      '<div class="vjStat">' + msg + '</div><div class="ttt">' + g + '</div><div class="vjRow">' + (S.over ? '<button class="vjBtn vjG" data-a="rem">🔁 Rematch</button>' : '') + '<button class="vjBtn" data-a="menu">Menu</button></div>';
+  }
+};
+
+/* ---------- Antakshari Buzzer ---------- */
+const LET = [["क", "ka"], ["ख", "kha"], ["ग", "ga"], ["च", "cha"], ["ज", "ja"], ["त", "ta"], ["द", "da"], ["न", "na"], ["प", "pa"], ["ब", "ba"], ["भ", "bha"], ["म", "ma"], ["य", "ya"], ["र", "ra"], ["ल", "la"], ["व", "va"], ["श", "sha"], ["स", "sa"], ["ह", "ha"]];
+const TARGET = 5;
+const BUZ = {
+  me: () => (MG.init ? "I" : "P"),
+  begin() { MG.S = { pts: { I: 0, P: 0 }, n: 0, p: "idle" }; BUZ.next(true); if (!(typeof micOn !== "undefined" && micOn)) toast("🎤 Gaane ke liye Mic On kar lo"); },
+  next(rst) {
+    const S = MG.S; S.n++; let li; do { li = Math.floor(Math.random() * LET.length); } while (li === S.li);
+    if (rst) S.pts = { I: 0, P: 0 };
+    send({ type: "mg", g: "buz", a: "round", li, n: S.n, reset: !!rst });
+    BUZ.round(li);
+    later(() => { if (MG.S === S && S.p === "count") { S.p = "open"; send({ type: "mg", g: "buz", a: "open" }); snd("ding"); MG.render(); } }, 3200);
+  },
+  round(li) {
+    const S = MG.S; S.li = li; S.p = "count"; S.w = null; S.pend = false; S.cnt = 3; S.res = null; S.winner = null; clearInterval(S.ti);
+    S.ti = every(() => { if (S.p === "count" && S.cnt > 1) { S.cnt--; MG.render(); } }, 1000); MG.render();
+  },
+  recv(d) {
+    let S = MG.S; if (!S || !S.pts) S = MG.S = { pts: { I: 0, P: 0 }, n: 0, p: "idle" };
+    if (d.a === "round") { S.n = d.n; if (d.reset) S.pts = { I: 0, P: 0 }; BUZ.round(d.li); }
+    else if (d.a === "open") { if (S.p === "count") { S.p = "open"; snd("ding"); MG.render(); } }
+    else if (d.a === "buzz") { if (MG.init) BUZ.lock("P"); }
+    else if (d.a === "lock") BUZ.locked(d.w);
+    else if (d.a === "vd") BUZ.verdict(!!d.ok);
+    else if (d.a === "rr") { if (MG.init && S.p === "over") BUZ.next(true); }
+  },
+  lock(who) { const S = MG.S; if (S.p !== "open") return; send({ type: "mg", g: "buz", a: "lock", w: who }); BUZ.locked(who); },
+  locked(w) {
+    const S = MG.S; S.p = "sing"; S.w = w; S.tl = 20; S.pend = false; clearInterval(S.ti);
+    S.ti = every(() => { if (S.p === "sing" && S.tl > 0) { S.tl--; MG.render(); } }, 1000);
+    snd("ding"); vib([80, 40, 80]); MG.render();
+  },
+  verdict(ok) {
+    const S = MG.S; if (S.p !== "sing") return; clearInterval(S.ti);
+    if (ok) S.pts[S.w]++;
+    S.res = { w: S.w, ok }; S.p = "res";
+    if (ok && S.pts[S.w] >= TARGET) { S.p = "over"; S.winner = S.w; if (S.w === BUZ.me()) { try { addStars(3); } catch (e) {} } }
+    snd(ok ? "sparkle" : "click"); MG.render();
+    if (MG.init && S.p === "res") later(() => { if (MG.S === S && S.p === "res") BUZ.next(false); }, 2600);
+  },
+  act(a) {
+    const S = MG.S; if (!S || !S.pts) return;
+    if (a === "buzz") {
+      if (S.p !== "open" || S.pend) return; vib(30);
+      if (MG.init) BUZ.lock("I");
+      else { S.pend = true; send({ type: "mg", g: "buz", a: "buzz" }); later(() => { if (S.pend && S.p === "open") { S.pend = false; MG.render(); } }, 1600); MG.render(); }
+    } else if ((a === "ok" || a === "bad") && S.p === "sing" && S.w !== BUZ.me()) { send({ type: "mg", g: "buz", a: "vd", ok: a === "ok" }); BUZ.verdict(a === "ok"); }
+    else if (a === "skip" && MG.init && (S.p === "open" || S.p === "count")) BUZ.next(false);
+    else if (a === "rem") { if (MG.init) BUZ.next(true); else { send({ type: "mg", g: "buz", a: "rr" }); toast("Rematch ki request bheji"); } }
+  },
+  render(b) {
+    const S = MG.S; if (!S || !S.pts || S.p === "idle") { b.innerHTML = '<h3>🔔 Antakshari Buzzer</h3><p class="sub">Shuru ho raha hai…</p>'; return; }
+    const me = BUZ.me(), you = me === "I" ? "P" : "I", L = LET[S.li] || ["?", ""];
+    let h = '<h3>🔔 Antakshari Buzzer</h3><div class="vjScore"><div>Aap <b>' + S.pts[me] + '</b></div><div>Pehle ' + TARGET + ' tak</div><div>Partner <b>' + S.pts[you] + '</b></div></div>';
+    if (S.p === "count") h += '<div class="vjStat">Taiyaar ho jao…</div><div class="big">' + (S.cnt || "…") + '</div>';
+    else if (S.p === "open") h += '<div class="vjStat">Is akshar se shuru hone wala gaana!</div><div class="letter">' + L[0] + '</div><div class="sub">(' + L[1] + ')</div><button class="buzz" data-a="buzz"' + (S.pend ? " disabled" : "") + '>' + (S.pend ? "…" : "BUZZ!") + '</button>';
+    else if (S.p === "sing") {
+      const tl = S.tl > 0 ? S.tl + "s" : "Time up!";
+      h += '<div class="letter">' + L[0] + '</div><div class="sub">(' + L[1] + ')</div>';
+      if (S.w === me) h += '<div class="vjStat">🎤 Aapne buzz kiya! Ab gaana gao</div><div class="big">' + tl + '</div><div class="sub">Partner sunke "Sahi/Galat" bolega</div>';
+      else h += '<div class="vjStat">🔔 Partner ne buzz kiya — gaana suno!</div><div class="big">' + tl + '</div><div class="vjRow"><button class="vjBtn vjG" data-a="ok">✅ Sahi</button><button class="vjBtn vjR" data-a="bad">❌ Galat</button></div>';
+    } else if (S.p === "res") h += '<div class="vjStat">' + (S.res && S.res.ok ? (S.res.w === me ? "✅ Aapko +1 point!" : "✅ Partner ko +1 point") : "❌ Galat — koi point nahi") + '</div><div class="sub">Agla akshar aa raha hai…</div>';
+    else if (S.p === "over") h += '<div class="big">' + (S.winner === me ? "🏆" : "🥈") + '</div><div class="vjStat">' + (S.winner === me ? "Aap jeet gaye! +3⭐" : "Partner jeet gaya 😄") + '</div><div class="vjRow"><button class="vjBtn vjG" data-a="rem">🔁 Rematch</button></div>';
+    h += '<div class="vjRow">' + (MG.init && (S.p === "open" || S.p === "count") ? '<button class="vjBtn" data-a="skip">🔀 Naya akshar</button>' : '') + '<button class="vjBtn" data-a="menu">Menu</button></div>';
+    b.innerHTML = h;
+  }
+};
+
+/* ---------- Star Race ---------- */
+const RACE = {
+  R: null, N: 10, DUR: 90, geo: null, mat: null, bmat: null, bgeo: null, raf: 0,
+  need: n => Math.floor(n / 2) + 1,
+  gen() {
+    const pts = []; let tries = 0;
+    while (pts.length < RACE.N && tries++ < 900) {
+      const x = (Math.random() - 0.5) * 130, z = (Math.random() - 0.5) * 130; let ok = true;
+      try { ok = isWalkable(x, z); } catch (e) {}
+      if (ok && pts.every(p => Math.hypot(p[0] - x, p[1] - z) > 16)) pts.push([+x.toFixed(1), +z.toFixed(1)]);
+    }
+    while (pts.length < 4) pts.push([+((Math.random() - 0.5) * 60).toFixed(1), +((Math.random() - 0.5) * 60).toFixed(1)]);
+    return pts;
+  },
+  begin() { const pts = RACE.gen(); if (!MG.solo) send({ type: "mg", g: "race", a: "go", pts, dur: RACE.DUR }); RACE.start(pts, RACE.DUR); },
+  mk() {
+    if (!RACE.geo) {
+      RACE.geo = new T.OctahedronGeometry(0.55, 0); RACE.mat = new T.MeshBasicMaterial({ color: 0xffd23f, fog: false });
+      RACE.bgeo = new T.CylinderGeometry(0.14, 0.14, 18, 8, 1, true);
+      RACE.bmat = new T.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.3, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false });
+    }
+    const g = new T.Group(), s = new T.Mesh(RACE.geo, RACE.mat); s.scale.y = 1.4; g.add(s);
+    const beam = new T.Mesh(RACE.bgeo, RACE.bmat); beam.position.y = 9; g.add(beam); g.userData.s = s; return g;
+  },
+  start(pts, dur) {
+    RACE.cleanup(); MG.ph = "play"; gmOv.classList.remove("open");
+    const R = RACE.R = { pts, dur, t0: performance.now(), taken: pts.map(() => null), sc: { I: 0, P: 0 }, claim: {}, over: false, g: [] };
+    pts.forEach(p => { const g = RACE.mk(); let y = 0; try { y = getTerrainHeight(p[0], p[1]); } catch (e) {} g.position.set(p[0], y + 1.3, p[1]); scene.add(g); R.g.push(g); });
+    $("#raceHud").style.display = "flex"; RACE.hudSet();
+    toast(MG.solo ? "⭐ Solo race! " + dur + " second me sab stars pakdo" : "⭐ Star Race! Pehle " + RACE.need(pts.length) + " stars pakdo — beam ki taraf bhaago"); snd("sparkle");
+    RACE.raf = requestAnimationFrame(RACE.tick);
+  },
+  cleanup() {
+    cancelAnimationFrame(RACE.raf); const R = RACE.R;
+    if (R) { R.over = true; R.g.forEach((g, i) => { if (!R.taken[i]) { try { scene.remove(g); } catch (e) {} } }); }
+    RACE.R = null; const h = $("#raceHud"); if (h) h.style.display = "none";
+  },
+  hudSet(best, bd, left) {
+    const R = RACE.R; if (!R) return; const me = MG.init ? "I" : "P", you = me === "I" ? "P" : "I";
+    const mm = Math.floor((left == null ? R.dur : left) / 60), ss = String(Math.floor((left == null ? R.dur : left) % 60)).padStart(2, "0");
+    $("#raceTxt").textContent = MG.solo ? "⭐ " + R.sc.I + "/" + R.pts.length + "  ⏱ " + mm + ":" + ss : "⭐ Aap " + R.sc[me] + " · Partner " + R.sc[you] + "  ⏱ " + mm + ":" + ss;
+    $("#raceSub").textContent = best >= 0 ? "Agla star: " + Math.round(bd) + " m" : "";
+  },
+  claim(i) { if (MG.init) RACE.take(i, "I", true); else send({ type: "mg", g: "race", a: "claim", i }); },
+  take(i, w, bcast) {
+    const R = RACE.R; if (!R || R.over || R.taken[i]) return;
+    R.taken[i] = w; R.sc[w]++; try { scene.remove(R.g[i]); } catch (e) {}
+    const me = MG.init ? "I" : "P";
+    try { spawnHearts(R.pts[i][0], R.pts[i][1], false); } catch (e) {}
+    if (w === me) { snd("sparkle"); vib(40); toast("⭐ Star mila!"); } else snd("ding");
+    if (bcast) send({ type: "mg", g: "race", a: "take", i, w });
+    RACE.hudSet();
+    if (MG.init) { const all = R.taken.every(Boolean); if (all || (!MG.solo && (R.sc.I >= RACE.need(R.pts.length) || R.sc.P >= RACE.need(R.pts.length)))) RACE.finish(); }
+  },
+  finish() { const R = RACE.R; if (!R || R.over) return; const I = R.sc.I, P = R.sc.P; if (!MG.solo) send({ type: "mg", g: "race", a: "end", I, P }); RACE.result(I, P); },
+  result(I, P) {
+    const me = MG.init ? "I" : "P", mine = me === "I" ? I : P, theirs = me === "I" ? P : I, solo = MG.solo;
+    RACE.cleanup(); MG.ph = "over"; MG.S = { mine, theirs, solo };
+    try { if (!solo && mine > theirs) addStars(3); else if (solo && mine > 0) addStars(Math.max(1, Math.floor(mine / 3))); } catch (e) {}
+    gmOv.classList.add("open"); MG.render(); snd("sparkle");
+  },
+  tick(now) {
+    const R = RACE.R; if (!R || R.over) return;
+    const t = now / 1000, px = player.x, pz = player.z; let best = -1, bd = 1e9;
+    R.pts.forEach((p, i) => {
+      if (R.taken[i]) return; const g = R.g[i];
+      g.rotation.y = t * 2; g.userData.s.position.y = Math.sin(t * 3 + i) * 0.25;
+      const d = Math.hypot(p[0] - px, p[1] - pz); if (d < bd) { bd = d; best = i; }
+      if (d < 1.8 && now - (R.claim[i] || -9999) > 900) { R.claim[i] = now; RACE.claim(i); }
+    });
+    const left = Math.max(0, R.dur - (performance.now() - R.t0) / 1000);
+    if (best >= 0) {
+      const dx = R.pts[best][0] - px, dz = R.pts[best][1] - pz, c = Math.cos(player.yaw), s = Math.sin(player.yaw);
+      const a = dx * c - dz * s, f = -dx * s - dz * c; $("#raceArr").style.transform = "rotate(" + (Math.atan2(a, f) * 180 / Math.PI).toFixed(1) + "deg)";
+    }
+    RACE.hudSet(best, bd, left);
+    if (MG.init && left <= 0) { RACE.finish(); return; }
+    RACE.raf = requestAnimationFrame(RACE.tick);
+  },
+  recv(d) {
+    if (d.a === "go") { MG.ph = "play"; RACE.start(d.pts, d.dur); }
+    else if (d.a === "claim") { if (MG.init && RACE.R && !RACE.R.taken[d.i]) RACE.take(d.i, "P", true); }
+    else if (d.a === "take") { if (RACE.R && !MG.init) RACE.take(d.i, d.w, false); }
+    else if (d.a === "end") RACE.result(d.I, d.P);
+    else if (d.a === "rr") { if (MG.init && MG.ph === "over") { MG.ph = "play"; RACE.begin(); } }
+  },
+  act(a) {
+    if (a === "again") { if (MG.init) { MG.ph = "play"; RACE.begin(); } else { send({ type: "mg", g: "race", a: "rr" }); toast("Rematch ki request bheji"); } }
+    else if (a === "stop") { send({ type: "mg", g: "race", a: "quit" }); reset(); }
+  },
+  render(b) {
+    if (MG.ph === "over") {
+      const S = MG.S, win = !S.solo && S.mine > S.theirs, lose = !S.solo && S.mine < S.theirs;
+      b.innerHTML = '<h3>⭐ Star Race</h3><div class="big">' + (S.solo ? "🏁" : win ? "🏆" : lose ? "🥈" : "🤝") + '</div><div class="vjStat">' +
+        (S.solo ? "Aapne " + S.mine + " star pakde!" : win ? "Aap jeet gaye! " + S.mine + " – " + S.theirs + " (+3⭐)" : lose ? "Partner jeeta " + S.theirs + " – " + S.mine + " 😄" : "Barabar! " + S.mine + " – " + S.theirs) +
+        '</div><div class="vjRow"><button class="vjBtn vjG" data-a="again">🔁 Phir se</button><button class="vjBtn" data-a="menu">Menu</button></div>';
+    } else b.innerHTML = '<h3>⭐ Star Race</h3><p class="sub">' + (RACE.R ? "Race chal rahi hai!" : "Shuru ho rahi hai…") + '</p><div class="vjRow"><button class="vjBtn vjR" data-a="stop">⏹ Race rok do</button></div>';
+  }
+};
+const GAMES = { ttt: TTT, buz: BUZ, race: RACE };
+
+// Race HUD
+const hud = document.createElement("div"); hud.id = "raceHud";
+hud.innerHTML = '<span id="raceArr">▲</span><div><b id="raceTxt"></b><br><span id="raceSub"></span></div><button id="raceX">✕</button>';
+document.body.appendChild(hud);
+hud.addEventListener("pointerdown", e => e.stopPropagation());
+$("#raceX").onclick = () => MG.act("stop");
+$("#bGames").onclick = () => MG.open();
+
+/* =====================================================================
+   SELFIE GALLERY
+   ===================================================================== */
+const GAL = window.GAL = {
+  items: [], cur: -1, autoDl: LS("vj_autodl") === "1", autoShare: LS("vj_autoshare") === "1", db: null, memOnly: false,
+  viewOpen: () => $("#gView").classList.contains("open")
+};
+const galOv = overlay("galOv", '<h3>🖼️ Selfie Gallery</h3><p class="sub" id="gCount"></p>' +
+  '<div class="gTop"><label><input type="checkbox" id="gAuto"> Selfie ke saath download bhi karo</label><label><input type="checkbox" id="gShare"> Nayi selfie partner ko khud bhejo</label></div><div class="gGrid" id="gGrid"></div>');
+const gv = document.createElement("div"); gv.id = "gView";
+gv.innerHTML = '<div class="cap" id="gvCap"></div><div class="gv"><img id="gvImg" alt="selfie" draggable="false"></div><div class="bar"><button id="gvPrev">◀</button><button id="gvDl">⬇️ Save</button><button id="gvSend">💌 Partner ko</button><button id="gvDel">🗑️</button><button id="gvNext">▶</button><button id="gvX">✕</button></div>';
+document.body.appendChild(gv);
+gv.addEventListener("pointerdown", e => e.stopPropagation());
+$("#gAuto").checked = GAL.autoDl; $("#gShare").checked = GAL.autoShare;
+$("#gAuto").onchange = e => { GAL.autoDl = e.target.checked; LS("vj_autodl", GAL.autoDl ? "1" : "0"); };
+$("#gShare").onchange = e => { GAL.autoShare = e.target.checked; LS("vj_autoshare", GAL.autoShare ? "1" : "0"); };
+
+const idbOpen = () => new Promise(res => { try { const rq = indexedDB.open("vj_gallery", 1); rq.onupgradeneeded = () => rq.result.createObjectStore("p", { keyPath: "id" }); rq.onsuccess = () => res(rq.result); rq.onerror = rq.onblocked = () => res(null); } catch (e) { res(null); } });
+const idbDo = (mode, fn) => new Promise(res => { if (!GAL.db) return res(null); try { const tx = GAL.db.transaction("p", mode), s = tx.objectStore("p"), r = fn(s); tx.oncomplete = () => res(r && r.result !== undefined ? r.result : true); tx.onerror = tx.onabort = () => res(null); } catch (e) { res(null); } });
+(async () => {
+  GAL.db = await idbOpen();
+  if (!GAL.db) { GAL.memOnly = true; return; }
+  const all = await idbDo("readonly", s => s.getAll());
+  if (Array.isArray(all)) { const have = new Set(GAL.items.map(x => x.id)); all.forEach(x => { if (!have.has(x.id)) GAL.items.push(x); }); GAL.items.sort((a, b) => b.t - a.t); }
+  badge(); if (galOv.classList.contains("open")) GAL.render();
+})();
+
+function badge() { const n = GAL.items.length; $("#bGal").textContent = "🖼️ Gallery" + (n ? " (" + n + ")" : ""); }
+const urlOf = it => it.url || (it.url = URL.createObjectURL(it.blob));
+const when = t => { const d = new Date(t); return d.toLocaleDateString([], { day: "numeric", month: "short" }) + " · " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); };
+
+GAL.add = async (blob, from, t) => {
+  const it = { id: (t || Date.now()) + "-" + Math.random().toString(36).slice(2, 6), t: t || Date.now(), from: from || "me", blob };
+  GAL.items.push(it); GAL.items.sort((a, b) => b.t - a.t); badge();
+  const ok = await idbDo("readwrite", s => s.put({ id: it.id, t: it.t, from: it.from, blob: it.blob }));
+  if (!ok && !GAL.warned) { GAL.warned = true; toast("Gallery abhi sirf is session me rahegi (browser storage block hai) — ⬇️ Save kar lo"); }
+  if (it.from === "me" && GAL.autoShare && online()) GAL.send(it);
+  if (galOv.classList.contains("open")) GAL.render();
+  return it;
+};
+GAL.recv = d => {
+  try {
+    if (GAL.items.some(x => x.from === "partner" && x.t === d.t)) return;
+    GAL.add(new Blob([d.buf], { type: d.mime || "image/jpeg" }), "partner", d.t);
+    toast("Partner ne photo bheji 📸💞"); snd("ding");
+  } catch (e) {}
+};
+const shrink = async (blob, max, q) => {
+  const bmp = await createImageBitmap(blob), k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
+  return new Promise(r => c.toBlob(b => r(b || blob), "image/jpeg", q));
+};
+GAL.send = async it => {
+  if (!online()) { toast("Partner connected nahi hai"); return; }
+  try {
+    const small = await shrink(it.blob, 1280, 0.82), buf = new Uint8Array(await small.arrayBuffer());
+    conn.send({ type: "gp", t: it.t, mime: small.type || "image/jpeg", buf }); toast("Photo bhej di 💌");
+  } catch (e) { toast("Photo bhej nahi paaye"); }
+};
+GAL.open = () => { galOv.classList.add("open"); GAL.render(); };
+GAL.render = () => {
+  const g = $("#gGrid"); $("#gCount").textContent = GAL.items.length ? GAL.items.length + " photos" : "Abhi koi selfie nahi — 📸 Selfie dabao ya Photo Arch par jao ✨";
+  g.innerHTML = ""; GAL.items.forEach((it, i) => {
+    const d = document.createElement("div"), im = document.createElement("img"); im.loading = "lazy"; im.decoding = "async"; im.src = urlOf(it); im.alt = "photo"; d.appendChild(im);
+    if (it.from === "partner") { const e = document.createElement("em"); e.textContent = "💞"; d.appendChild(e); }
+    d.onclick = () => GAL.view(i); g.appendChild(d);
+  });
+};
+GAL.view = i => {
+  if (!GAL.items.length) { gv.classList.remove("open"); return; }
+  GAL.cur = (i + GAL.items.length) % GAL.items.length; const it = GAL.items[GAL.cur];
+  $("#gvImg").src = urlOf(it); $("#gvCap").textContent = (it.from === "partner" ? "💞 Partner ki photo · " : "📸 ") + when(it.t) + "   (" + (GAL.cur + 1) + "/" + GAL.items.length + ")";
+  gv.classList.add("open"); $("#gvDel").textContent = "🗑️";
+};
+GAL.step = d => GAL.view(GAL.cur + d);
+$("#gvPrev").onclick = () => GAL.step(-1); $("#gvNext").onclick = () => GAL.step(1);
+$("#gvX").onclick = () => { gv.classList.remove("open"); GAL.render(); };
+$("#gvDl").onclick = () => { const it = GAL.items[GAL.cur]; if (!it) return; const a = document.createElement("a"); a.href = urlOf(it); a.download = "date-memory-" + it.t + ".jpg"; document.body.appendChild(a); a.click(); a.remove(); };
+$("#gvSend").onclick = () => { const it = GAL.items[GAL.cur]; if (it) GAL.send(it); };
+let delT = 0;
+$("#gvDel").onclick = async () => {
+  const b = $("#gvDel"); if (!delT) { b.textContent = "Pakka? 🗑️"; delT = setTimeout(() => { delT = 0; b.textContent = "🗑️"; }, 2500); return; }
+  clearTimeout(delT); delT = 0; b.textContent = "🗑️";
+  const it = GAL.items[GAL.cur]; if (!it) return; await idbDo("readwrite", s => s.delete(it.id));
+  GAL.items.splice(GAL.cur, 1); if (it.url) URL.revokeObjectURL(it.url); badge();
+  if (!GAL.items.length) { gv.classList.remove("open"); GAL.render(); } else GAL.view(Math.min(GAL.cur, GAL.items.length - 1));
+};
+// swipe in viewer
+{ let sx = null; const gvv = $("#gView .gv");
+  gvv.addEventListener("pointerdown", e => { sx = e.clientX; });
+  gvv.addEventListener("pointerup", e => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 55) GAL.step(dx < 0 ? 1 : -1); });
+  gvv.addEventListener("pointercancel", () => { sx = null; }); }
+$("#bGal").onclick = () => GAL.open();
+badge();
+} catch (err) { console.error("Valley add-ons failed to load:", err); }
+})();
+
 </script>
 </body>
 </html>

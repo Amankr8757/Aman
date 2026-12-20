@@ -97,6 +97,43 @@ button.on{background:rgba(101,163,13,0.85);border-color:#bef264}
 #mini{position:fixed;left:12px;top:calc(118px + env(safe-area-inset-top,0px));width:130px;height:130px;border-radius:50%;border:2px solid rgba(220,245,200,0.55);background:rgba(22,34,18,0.55);z-index:9;transform-origin:top left;transition:transform .2s;touch-action:manipulation}
 #mini.big{transform:scale(1.9)}
 #sleepOv{position:fixed;inset:0;background:#05060f;opacity:0;pointer-events:none;transition:opacity 1.2s;z-index:8}
+
+/* ===== Layout v3: map top-left, tidy toolbar, aligned dock ===== */
+:root{--m:10px;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+#mini{left:calc(var(--m) + env(safe-area-inset-left,0px))!important;top:calc(var(--m) + var(--sat))!important;width:120px!important;height:120px!important}
+.hud{left:calc(140px + env(safe-area-inset-left,0px))!important;top:calc(var(--m) + var(--sat))!important;gap:6px}
+.pill{padding:5px 11px;font-size:11.5px;white-space:nowrap}
+/* toolbar: one tidy row, equal tiles */
+.tb{right:var(--m)!important;top:calc(var(--m) + var(--sat))!important;gap:7px;z-index:12!important}
+.tbRow{flex-wrap:nowrap!important;max-width:none!important;gap:5px!important;justify-content:flex-end}
+.tbn{width:50px!important;height:50px!important;flex:0 0 50px!important;border-radius:14px}
+.tbn .ti{font-size:19px;line-height:21px}
+.tbn .tl{font-size:9.5px}
+/* More panel: opens below the toolbar, wide (6 cols) so it never covers the action buttons */
+.tbMore{grid-template-columns:repeat(6,54px)!important;gap:6px!important;padding:8px!important;border-radius:18px}
+.tbMore .tbn{width:54px!important;height:50px!important;flex-basis:54px!important}
+/* Craft/Build/Valley bar: under the toolbar, right aligned (was overlapping Invite/Mic/Music) */
+#crHud{left:auto!important;right:var(--m)!important;transform:none!important;top:calc(var(--m) + var(--sat) + 57px)!important;z-index:11!important}
+#raceHud{left:var(--m)!important;top:calc(138px + var(--sat))!important}
+/* toast: bottom center so it never hides buttons */
+#toast{top:auto!important;bottom:calc(64px + var(--sab))!important}
+/* bottom-right dock: all rows same width, right edge aligned with toolbar */
+.rightDock{right:var(--m)!important;bottom:calc(12px + var(--sab))!important;width:268px;align-items:stretch!important;gap:7px!important}
+.gameActions{width:100%;flex-wrap:wrap;justify-content:flex-end;gap:6px!important}
+.bigBtn{flex:1 1 0;min-width:0;min-height:42px;padding:9px 6px!important;white-space:nowrap;text-align:center}
+.emotes{width:100%;justify-content:space-between}
+.chatbar{width:100%}
+.chatbar input{flex:1 1 auto;min-width:0;width:auto!important}
+#joy{left:calc(18px + env(safe-area-inset-left,0px))!important}
+/* portrait phones */
+@media (max-width:520px){
+  #mini{width:92px!important;height:92px!important}
+  .hud{left:calc(108px + env(safe-area-inset-left,0px))!important}
+  .tbRow{flex-wrap:wrap!important;max-width:calc(100vw - 124px)!important}
+  .tbMore{grid-template-columns:repeat(4,52px)!important}
+  #crHud{top:calc(var(--m) + var(--sat) + 112px)!important}
+  .rightDock{width:min(268px,calc(100vw - 20px))}
+}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js"></script>
@@ -3359,7 +3396,7 @@ $("#gvDel").onclick = async () => {
   gvv.addEventListener("pointerup", e => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 55) GAL.step(dx < 0 ? 1 : -1); });
   gvv.addEventListener("pointercancel", () => { sx = null; }); }
 $("#bGal").onclick = () => GAL.open();
-try { Object.assign(fpsEl.style, { right: "auto", top: "auto", left: "50%", bottom: "calc(4px + env(safe-area-inset-bottom,0px))", transform: "translateX(-50%)", opacity: ".7", pointerEvents: "none", fontSize: "11px" }); } catch (e) {}
+try { Object.assign(fpsEl.style, { right: "auto", top: "auto", left: "50%", bottom: "calc(4px + env(safe-area-inset-bottom,0px))", transform: "translateX(-50%)", opacity: ".7", pointerEvents: "none", fontSize: "10px", maxWidth: "calc(100vw - 470px)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }); } catch (e) {}
 badge();
 } catch (err) { console.error("Valley add-ons failed to load:", err); }
 })();
@@ -4786,7 +4823,7 @@ try {
 </script>
 
 <script>
-/* ===== Valley add-on v3: Giant Summit Roller Coaster (6-seat moving train + 360° vertical loop + MP sync) ===== */
+/* ===== Valley add-on v3: Aman Roller Coaster (6-seat moving train + 360° vertical loop + MP sync) ===== */
 (function () {
 "use strict";
 try {
@@ -5034,56 +5071,207 @@ try {
     rcGroup.add(cols, foots);
   }
 
-  // --- Boarding Station Platform, Carnival Awning, Stairs & Signboard ---
+  // --- Boarding Station (Aman Coaster): plank deck, striped gable roof, string lights, ticket booth, benches, planters, glowing sign ---
   {
     const W = PLAT_X2 - PLAT_X1, D = PLAT_Z2 - PLAT_Z1, baseY = _prevGH(STA_CX, STA_CZ);
+    const Y_e = PLAT_Y + 3.55, RISE = 1.0, ZC = STA_CZ, HD = D / 2 + 0.6;
+    const RED = 0xef4444, CREAM = 0xfff7ed, GOLD = 0xfacc15, WOOD = 0x7c4a22, DARK = 0x1f2937;
     const addS = (geo, mat, x, y, z, sh = true) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; rcGroup.add(m); return m; };
-    // Deck & stilts
+
+    // --- tiny geometry merger (keeps the whole station at ~6 draw calls for low-end phones) ---
+    const _eu = new T.Euler(), _qt = new T.Quaternion(), _mx = new T.Matrix4(), _v3 = new T.Vector3(), _sc = new T.Vector3(), _nm = new T.Matrix3(), _tv = new T.Vector3(), _cc = new T.Color();
+    const mk = () => ({ p: [], n: [], c: [], i: [] });
+    const put = (M, geo, x, y, z, hex, rx = 0, ry = 0, rz = 0) => {
+      _eu.set(rx, ry, rz); _qt.setFromEuler(_eu); _v3.set(x, y, z); _sc.set(1, 1, 1); _mx.compose(_v3, _qt, _sc);
+      _nm.getNormalMatrix(_mx); _cc.setHex(hex);
+      const pos = geo.attributes.position, nor = geo.attributes.normal, off = M.p.length / 3;
+      for (let k = 0; k < pos.count; k++) {
+        _tv.fromBufferAttribute(pos, k).applyMatrix4(_mx); M.p.push(_tv.x, _tv.y, _tv.z);
+        _tv.fromBufferAttribute(nor, k).applyMatrix3(_nm).normalize(); M.n.push(_tv.x, _tv.y, _tv.z);
+        M.c.push(_cc.r, _cc.g, _cc.b);
+      }
+      if (geo.index) { const ix = geo.index.array; for (let k = 0; k < ix.length; k++) M.i.push(ix[k] + off); }
+      else for (let k = 0; k < pos.count; k++) M.i.push(off + k);
+      geo.dispose();
+    };
+    const bx = (M, w, h, d, x, y, z, hex, rx, ry, rz) => put(M, new T.BoxGeometry(w, h, d), x, y, z, hex, rx, ry, rz);
+    const cy = (M, rt, rb, h, sg, x, y, z, hex) => put(M, new T.CylinderGeometry(rt, rb, h, sg), x, y, z, hex);
+    const sph = (M, r, x, y, z, hex) => put(M, new T.SphereGeometry(r, 6, 5), x, y, z, hex);
+    const tri = (M, a, b, c, hex) => {
+      const off = M.p.length / 3; _cc.setHex(hex);
+      const e1 = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), e2 = new T.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]), nn = e1.cross(e2).normalize();
+      for (const q of [a, b, c]) { M.p.push(q[0], q[1], q[2]); M.n.push(nn.x, nn.y, nn.z); M.c.push(_cc.r, _cc.g, _cc.b); }
+      M.i.push(off, off + 1, off + 2);
+    };
+    const flush = (M, mat, shadow) => {
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(M.p, 3));
+      g.setAttribute("normal", new T.Float32BufferAttribute(M.n, 3));
+      g.setAttribute("color", new T.Float32BufferAttribute(M.c, 3));
+      g.setIndex(M.i);
+      const m = new T.Mesh(g, mat); m.castShadow = !!shadow; m.receiveShadow = true; rcGroup.add(m); return m;
+    };
+    const S = mk(), F = mk(), BA = mk(), BB = mk();
+    const solidMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12, flatShading: true });
+    const flagMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true, side: T.DoubleSide });
+    const bulbMatA = new T.MeshBasicMaterial({ vertexColors: true }), bulbMatB = new T.MeshBasicMaterial({ vertexColors: true });
+    const bulbCols = [0xfff1a8, 0xff8fb8, 0x7dd3fc, 0xa7f3d0];
+    let bulbN = 0;
+    const bulb = (x, y, z, r = 0.07) => { const M = (bulbN++ & 1) ? BB : BA; sph(M, r, x, y, z, bulbCols[bulbN % 4]); };
+
+    // --- Deck: wood base, plank overlay, skirt, edge trim, hazard strip ---
     addS(new T.BoxGeometry(W, 0.24, D), woodMat, STA_CX, PLAT_Y - 0.12, STA_CZ, false);
+    const plankTex = mkTex(256, (c, s) => {
+      for (let i = 0; i < 8; i++) {
+        c.fillStyle = i % 2 ? "#b98350" : "#a87445"; c.fillRect(0, i * 32, s, 30);
+        c.fillStyle = "rgba(60,35,15,.55)"; c.fillRect(0, i * 32 + 30, s, 2);
+        for (let k = 0; k < 5; k++) { c.fillStyle = "rgba(70,40,18,.18)"; c.fillRect(Math.random() * s, i * 32 + 4 + Math.random() * 22, 40 + Math.random() * 60, 2); }
+      }
+    });
+    plankTex.wrapS = plankTex.wrapT = T.RepeatWrapping; plankTex.repeat.set(W / 2.4, D / 2.0);
+    const plank = addS(new T.PlaneGeometry(W, D), new T.MeshStandardMaterial({ map: plankTex, roughness: 0.85 }), STA_CX, PLAT_Y + 0.006, STA_CZ, false);
+    plank.rotation.x = -Math.PI / 2;
+    const hazTex = mkTex(128, (c, s) => {
+      c.fillStyle = "#facc15"; c.fillRect(0, 0, s, s); c.fillStyle = "#111827";
+      for (let i = -1; i < 4; i++) { c.beginPath(); c.moveTo(i * 40, s); c.lineTo(i * 40 + 20, s); c.lineTo(i * 40 + 60, 0); c.lineTo(i * 40 + 40, 0); c.closePath(); c.fill(); }
+    });
+    hazTex.wrapS = hazTex.wrapT = T.RepeatWrapping; hazTex.repeat.set(W / 1.1, 1);
+    const haz = addS(new T.PlaneGeometry(W, 0.34), new T.MeshBasicMaterial({ map: hazTex }), STA_CX, PLAT_Y + 0.014, PLAT_Z1 + 0.2, false);
+    haz.rotation.x = -Math.PI / 2;
+    bx(S, W + 0.3, 0.5, D + 0.3, STA_CX, PLAT_Y - 0.42, STA_CZ, 0x5b3a22);
+    bx(S, W + 0.36, 0.1, 0.16, STA_CX, PLAT_Y + 0.04, PLAT_Z2 + 0.04, CREAM);
+    bx(S, 0.16, 0.1, D, PLAT_X1 - 0.02, PLAT_Y + 0.04, STA_CZ, CREAM);
+    bx(S, 0.16, 0.1, D, PLAT_X2 + 0.02, PLAT_Y + 0.04, STA_CZ, CREAM);
+    // Track bed: concrete trough + ballast under the boarding straight, so the rails no longer float
+    bx(S, W + 3.0, 0.34, 2.9, STA_CX, PLAT_Y - 0.17, 53.75, 0x9ca3af);
+    bx(S, W + 1.8, 0.3, 1.7, STA_CX, PLAT_Y + 0.15, 53.5, 0x6b7280);
+    bx(S, W + 3.0, 0.14, 0.2, STA_CX, PLAT_Y + 0.07, 52.4, 0x64748b);
+    // Stilts
     for (let x = PLAT_X1 + 0.7; x <= PLAT_X2 - 0.5; x += 3.8) for (const z of [PLAT_Z1 + 0.4, PLAT_Z2 - 0.4]) {
       const h = PLAT_Y - baseY + 0.4;
       addS(new T.CylinderGeometry(0.14, 0.17, h, 6), pillarMat, x, baseY - 0.2 + h / 2, z, false);
     }
-    // Sloping Walkable Stair Ramp (z=59 -> z=64)
+
+    // --- Ramp (same walkable geometry) + candy posts ---
+    const gR = _prevGH(STA_CX, RAMP_Z2);
     const rLen = Math.hypot(RAMP_Z2 - RAMP_Z1, PLAT_Y - baseY), rAng = Math.atan2(PLAT_Y - baseY, RAMP_Z2 - RAMP_Z1);
     const ramp = addS(new T.BoxGeometry(RAMP_X2 - RAMP_X1, 0.2, rLen), woodMat, (RAMP_X1 + RAMP_X2) / 2, (PLAT_Y + baseY) / 2 - 0.08, (RAMP_Z1 + RAMP_Z2) / 2, false);
     ramp.rotation.x = rAng;
     for (const sx of [RAMP_X1 + 0.12, RAMP_X2 - 0.12]) {
       const rl = addS(new T.BoxGeometry(0.1, 0.12, rLen), railMat, sx, (PLAT_Y + baseY) / 2 + 0.78, (RAMP_Z1 + RAMP_Z2) / 2, false);
       rl.rotation.x = rAng;
+      for (let k = 0; k <= 4; k++) {
+        const f = k / 4, zz = RAMP_Z1 + f * (RAMP_Z2 - RAMP_Z1), yy = PLAT_Y + (gR - PLAT_Y) * f;
+        cy(S, 0.05, 0.06, 0.95, 6, sx, yy + 0.45, zz, CREAM); sph(S, 0.09, sx, yy + 0.97, zz, RED);
+      }
     }
-    // Deck Queue Railings (open boarding gate at center x=37..41 facing track!)
+
+    // --- Queue railings with posts (open boarding gate at x 36.8-41.2) ---
     const rail = (x1, z1, x2, z2) => {
-      const lx = Math.abs(x2 - x1), lz = Math.abs(z2 - z1), len = Math.hypot(lx, lz);
-      addS(new T.BoxGeometry(lx > lz ? len : 0.1, 0.1, lx > lz ? 0.1 : len), railMat, (x1 + x2) / 2, PLAT_Y + 0.9, (z1 + z2) / 2, false);
-      addS(new T.BoxGeometry(lx > lz ? len : 0.08, 0.08, lx > lz ? 0.08 : len), spineMat, (x1 + x2) / 2, PLAT_Y + 0.5, (z1 + z2) / 2, false);
+      const lx = Math.abs(x2 - x1), lz = Math.abs(z2 - z1), len = Math.hypot(lx, lz), n = Math.max(1, Math.ceil(len / 1.6));
+      bx(S, lx > lz ? len : 0.08, 0.09, lx > lz ? 0.08 : len, (x1 + x2) / 2, PLAT_Y + 0.92, (z1 + z2) / 2, CREAM);
+      bx(S, lx > lz ? len : 0.07, 0.07, lx > lz ? 0.07 : len, (x1 + x2) / 2, PLAT_Y + 0.5, (z1 + z2) / 2, RED);
+      for (let k = 0; k <= n; k++) { const f = k / n, px = x1 + (x2 - x1) * f, pz = z1 + (z2 - z1) * f; cy(S, 0.045, 0.05, 1.0, 6, px, PLAT_Y + 0.5, pz, CREAM); sph(S, 0.075, px, PLAT_Y + 1.03, pz, GOLD); }
     };
     rail(PLAT_X1, PLAT_Z1, 36.8, PLAT_Z1); rail(41.2, PLAT_Z1, PLAT_X2, PLAT_Z1);
     rail(PLAT_X1, PLAT_Z1, PLAT_X1, PLAT_Z2); rail(PLAT_X2, PLAT_Z1, PLAT_X2, PLAT_Z2);
     rail(PLAT_X1, PLAT_Z2, RAMP_X1, PLAT_Z2); rail(RAMP_X2, PLAT_Z2, PLAT_X2, PLAT_Z2);
 
-    // Striped Carnival Canopy Roof
-    const roofTex = mkTex(256, (ctx, s) => {
-      for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? "#ef4444" : "#fff7ed"; ctx.fillRect(i * 32, 0, 32, s); }
-    });
-    for (const px of [PLAT_X1 + 0.6, STA_CX, PLAT_X2 - 0.6]) for (const pz of [PLAT_Z1 + 0.5, PLAT_Z2 - 0.5]) {
-      addS(new T.CylinderGeometry(0.11, 0.13, 3.6, 6), cm(0xfef3c7), px, PLAT_Y + 1.8, pz);
+    // --- Candy-striped posts, tie beams ---
+    const PXS = [PLAT_X1 + 0.6, STA_CX, PLAT_X2 - 0.6], PZS = [PLAT_Z1 + 0.5, PLAT_Z2 - 0.5];
+    for (const px of PXS) for (const pz of PZS) {
+      for (let k = 0; k < 6; k++) cy(S, 0.11, 0.11, 0.6, 8, px, PLAT_Y + 0.3 + k * 0.592, pz, k % 2 ? CREAM : RED);
+      bx(S, 0.4, 0.14, 0.4, px, PLAT_Y + 0.07, pz, WOOD); bx(S, 0.34, 0.12, 0.34, px, Y_e - 0.06, pz, GOLD);
     }
-    addS(new T.BoxGeometry(W + 0.8, 0.24, D + 1.2), new T.MeshStandardMaterial({ map: roofTex, roughness: 0.75 }), STA_CX, PLAT_Y + 3.68, STA_CZ, true);
-    // Warm Station Glow Lamps
-    for (const lx of [PLAT_X1 + 1.4, STA_CX - 2.4, STA_CX + 2.4, PLAT_X2 - 1.4]) {
-      addS(new T.SphereGeometry(0.22, 8, 8), winMat, lx, PLAT_Y + 3.35, PLAT_Z2 - 0.2, false);
+    for (const pz of PZS) bx(S, W - 1.0, 0.14, 0.16, STA_CX, Y_e - 0.12, pz, WOOD);
+    for (const px of PXS) bx(S, 0.16, 0.14, D - 0.6, px, Y_e - 0.12, STA_CZ, WOOD);
+
+    // --- Gabled striped roof ---
+    const roofTex = mkTex(256, (ctx, s) => { for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? "#ef4444" : "#fff7ed"; ctx.fillRect(i * 32, 0, 32, s); } });
+    roofTex.wrapS = roofTex.wrapT = T.RepeatWrapping; roofTex.repeat.set((W + 0.8) / 4, 1);
+    const roofMat = new T.MeshStandardMaterial({ map: roofTex, roughness: 0.72 });
+    const slopeL = Math.hypot(HD, RISE), sAng = Math.atan2(RISE, HD);
+    const slS = addS(new T.BoxGeometry(W + 0.8, 0.14, slopeL), roofMat, STA_CX, Y_e + RISE / 2, ZC + HD / 2, true); slS.rotation.x = sAng;
+    const slN = addS(new T.BoxGeometry(W + 0.8, 0.14, slopeL), roofMat, STA_CX, Y_e + RISE / 2, ZC - HD / 2, true); slN.rotation.x = -sAng;
+    bx(S, W + 1.0, 0.2, 0.26, STA_CX, Y_e + RISE + 0.06, ZC, GOLD);
+    const xA = PLAT_X1 - 0.4, xB = PLAT_X2 + 0.4;
+    for (const gx of [xA, xB]) tri(F, [gx, Y_e, ZC - HD], [gx, Y_e, ZC + HD], [gx, Y_e + RISE, ZC], CREAM);
+    // scalloped valance + festoon bulbs on both eaves
+    for (const side of [1, -1]) {
+      const ez = ZC + side * (HD + 0.03);
+      let k = 0;
+      for (let x = xA + 0.3; x < xB; x += 0.6, k++) {
+        tri(F, [x - 0.3, Y_e - 0.02, ez], [x + 0.3, Y_e - 0.02, ez], [x, Y_e - 0.46, ez], k % 2 ? CREAM : RED);
+        bulb(x, Y_e - 0.5, ez + side * 0.04, 0.065);
+      }
     }
-    // Signboard facing South ramp approach (and North toward Summit Viewpoint!)
-    const sc = document.createElement("canvas"); sc.width = 512; sc.height = 128;
-    const ctx = sc.getContext("2d");
-    ctx.fillStyle = "#1e293b"; ctx.fillRect(0, 0, 512, 128);
-    ctx.strokeStyle = "#facc15"; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 118);
-    ctx.fillStyle = "#fef08a"; ctx.font = "bold 46px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("🎢 SUMMIT COASTER", 256, 66);
+    // finials + pennants
+    for (const [fx, dir] of [[xA, -1], [xB, 1]]) {
+      cy(S, 0.03, 0.04, 1.3, 5, fx, Y_e + RISE + 0.6, ZC, 0xe5e7eb); sph(S, 0.1, fx, Y_e + RISE + 1.28, ZC, GOLD);
+      tri(F, [fx, Y_e + RISE + 1.2, ZC], [fx, Y_e + RISE + 0.82, ZC], [fx + dir * 0.9, Y_e + RISE + 1.0, ZC], RED);
+    }
+
+    // --- Glowing billboard on the ridge (faces south ramp & north) ---
+    const sc = document.createElement("canvas"); sc.width = 1024; sc.height = 256;
+    const g2 = sc.getContext("2d");
+    const gr = g2.createLinearGradient(0, 0, 1024, 0); gr.addColorStop(0, "#1e1b4b"); gr.addColorStop(0.5, "#3730a3"); gr.addColorStop(1, "#1e1b4b");
+    g2.fillStyle = gr; g2.fillRect(0, 0, 1024, 256);
+    g2.strokeStyle = "#facc15"; g2.lineWidth = 14; g2.strokeRect(10, 10, 1004, 236);
+    g2.strokeStyle = "#f472b6"; g2.lineWidth = 4; g2.strokeRect(28, 28, 968, 200);
+    g2.textAlign = "center"; g2.textBaseline = "middle";
+    g2.font = "bold 112px system-ui, sans-serif"; g2.shadowColor = "#f472b6"; g2.shadowBlur = 26; g2.fillStyle = "#fef08a"; g2.fillText("AMAN COASTER", 512, 108);
+    g2.shadowBlur = 0; g2.font = "bold 42px system-ui, sans-serif"; g2.fillStyle = "#bae6fd"; g2.fillText("🎢  LOOP  •  DROP  •  THRILLS  🎢", 512, 196);
     const sMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(sc) });
-    const sgS = addS(new T.PlaneGeometry(5.6, 1.4), sMat, STA_CX, PLAT_Y + 4.45, PLAT_Z2 + 0.12, false);
-    const sgN = addS(new T.PlaneGeometry(5.6, 1.4), sMat, STA_CX, PLAT_Y + 4.45, PLAT_Z1 - 0.12, false); sgN.rotation.y = Math.PI;
+    const SY = Y_e + RISE + 1.35;
+    bx(S, 6.7, 1.9, 0.16, STA_CX, SY, ZC, DARK);
+    for (const px of [STA_CX - 2.6, STA_CX + 2.6]) cy(S, 0.07, 0.07, 0.8, 6, px, Y_e + RISE + 0.35, ZC, 0x9ca3af);
+    addS(new T.PlaneGeometry(6.4, 1.6), sMat, STA_CX, SY, ZC + 0.09, false);
+    const sgN = addS(new T.PlaneGeometry(6.4, 1.6), sMat, STA_CX, SY, ZC - 0.09, false); sgN.rotation.y = Math.PI;
+    for (let x = -3.3; x <= 3.31; x += 0.55) { bulb(STA_CX + x, SY + 0.95, ZC, 0.08); bulb(STA_CX + x, SY - 0.95, ZC, 0.08); }
+    for (const y of [-0.5, 0, 0.5]) { bulb(STA_CX - 3.35, SY + y, ZC, 0.08); bulb(STA_CX + 3.35, SY + y, ZC, 0.08); }
+
+    // --- Ticket booth (east end) ---
+    const bx0 = PLAT_X2 - 1.9, bz0 = PLAT_Z2 - 1.0;
+    bx(S, 1.7, 2.2, 1.3, bx0, PLAT_Y + 1.1, bz0, 0xfff3d6);
+    bx(S, 1.8, 0.14, 1.4, bx0, PLAT_Y + 0.07, bz0, WOOD);
+    put(S, new T.ConeGeometry(1.45, 0.75, 4), bx0, PLAT_Y + 2.58, bz0, RED, 0, Math.PI / 4, 0);
+    bx(BA, 0.05, 0.7, 0.85, bx0 - 0.86, PLAT_Y + 1.35, bz0, 0xffd479);
+    bx(S, 0.4, 0.08, 1.05, bx0 - 1.04, PLAT_Y + 0.95, bz0, 0xb07a45);
+    for (let k = 0; k < 4; k++) bx(S, 0.5, 0.05, 0.28, bx0 - 1.08, PLAT_Y + 1.78 - 0.0, bz0 - 0.45 + k * 0.3, k % 2 ? CREAM : RED, 0, 0, -0.45);
+
+    // --- Benches (west end) ---
+    for (const bxx of [PLAT_X1 + 1.9, PLAT_X1 + 3.9]) {
+      const bz = PLAT_Z2 - 0.85;
+      bx(S, 1.5, 0.08, 0.46, bxx, PLAT_Y + 0.46, bz, 0xb07a45); bx(S, 1.5, 0.42, 0.06, bxx, PLAT_Y + 0.7, bz + 0.22, 0xb07a45, -0.12);
+      for (const lx of [-0.6, 0.6]) bx(S, 0.07, 0.44, 0.4, bxx + lx, PLAT_Y + 0.22, bz, DARK);
+    }
+
+    // --- Flower planters (deck + ground) ---
+    const planter = (x, y, z, big) => {
+      const s = big ? 1.3 : 1;
+      cy(S, 0.34 * s, 0.26 * s, 0.46 * s, 7, x, y + 0.23 * s, z, 0xc2693a);
+      sph(S, 0.34 * s, x, y + 0.6 * s, z, 0x3f9b46);
+      const fc = [0xf472b6, 0xfde047, 0xffffff, 0xfb7185, 0xc084fc];
+      for (let k = 0; k < 6; k++) { const a = k * 1.05; sph(S, 0.1 * s, x + Math.cos(a) * 0.25 * s, y + (0.78 + (k % 2) * 0.08) * s, z + Math.sin(a) * 0.25 * s, fc[k % 5]); }
+    };
+    planter(RAMP_X1 - 0.6, PLAT_Y, PLAT_Z2 - 0.5, false); planter(RAMP_X2 + 0.6, PLAT_Y, PLAT_Z2 - 0.5, false);
+    for (const px of [RAMP_X1 - 1.3, RAMP_X2 + 1.3]) planter(px, _prevGH(px, RAMP_Z2 + 0.6), RAMP_Z2 + 0.6, true);
+
+    // --- Lamp posts + bunting at ramp foot ---
+    const lpz = RAMP_Z2 + 0.35, lpx = [RAMP_X1 - 0.35, RAMP_X2 + 0.35], lg = lpx.map(x => _prevGH(x, lpz));
+    lpx.forEach((x, k) => { cy(S, 0.06, 0.1, 3.4, 6, x, lg[k] + 1.7, lpz, DARK); put(S, new T.ConeGeometry(0.28, 0.2, 6), x, lg[k] + 3.62, lpz, DARK); sph(BA, 0.2, x, lg[k] + 3.4, lpz, 0xfff1a8); });
+    for (let j = 0; j < 12; j++) {
+      const f = (j + 0.5) / 12, x = lpx[0] + (lpx[1] - lpx[0]) * f, y = lg[0] + 3.2 + (lg[1] - lg[0]) * f - 0.55 * 4 * f * (1 - f);
+      tri(F, [x - 0.17, y, lpz], [x + 0.17, y, lpz], [x, y - 0.38, lpz], [RED, GOLD, 0x38bdf8, 0xf472b6][j % 4]);
+    }
+
+    flush(S, solidMat, true); flush(F, flagMat, false);
+    flush(BA, bulbMatA, false); flush(BB, bulbMatB, false);
+    spotAnim.push(t => {
+      const base = timeMode === 2 ? 1 : timeMode === 1 ? 0.85 : 0.55, a = 0.5 + 0.5 * Math.sin(t * 3.2), b = 1 - a;
+      const va = base * (0.5 + 0.5 * a), vb = base * (0.5 + 0.5 * b);
+      bulbMatA.color.setRGB(va, va, va); bulbMatB.color.setRGB(vb, vb, vb);
+    });
   }
 
   // --- 3-Car Articulated Roller Coaster Train (6 plush seats + lap bars + lights) ---
@@ -5152,13 +5340,13 @@ try {
   const tbMore = document.getElementById("tbMore");
   if (tbMore) {
     const bRC = document.createElement("button");
-    bRC.id = "bRC"; bRC.className = "tbn"; bRC.title = "Summit Coaster";
+    bRC.id = "bRC"; bRC.className = "tbn"; bRC.title = "Aman Coaster";
     bRC.innerHTML = '<i class="ti">🎢</i><span class="tl">Coaster</span>';
     bRC.onclick = () => {
       if (riding) return;
       unmountForRC();
       player.x = STA_CX; player.z = STA_CZ + 0.6; player.y = PLAT_Y; player.yaw = Math.PI; player.pitch = -0.15; player.grounded = true;
-      showToast("Summit Coaster Station! 🎢 'Board Coaster' dabao");
+      showToast("Aman Coaster Station! 🎢 'Board Coaster' dabao");
     };
     tbMore.appendChild(bRC);
   }
@@ -5267,7 +5455,7 @@ try {
     if (!riding) return;
     riding = false; handsUp = false;
     rcHud.style.display = "none";
-    cam.up.set(0, 1, 0); cam.fov = 62; cam.updateProjectionMatrix();
+    cam.up.set(0, 1, 0); cam.fov = 62; cam.near = 0.1; cam.updateProjectionMatrix();
     me.visible = tp;
     if (placeOnDeck) {
       player.sitting = false; player.grounded = true; player.vy = 0;
@@ -5306,7 +5494,7 @@ try {
   }, true);
 
   // --- Register Station Spot in SPOTS (shows 🎢 on minimap & pink Board button!) ---
-  SPOTS.push({ n: "Summit Coaster", e: "🎢", x: STA_CX, z: STA_CZ, r: 4.8, b: "🎢 Board Coaster", fn: boardCoaster });
+  SPOTS.push({ n: "Aman Coaster", e: "🎢", x: STA_CX, z: STA_CZ, r: 4.8, b: "🎢 Board Coaster", fn: boardCoaster });
 
   // --- Chain-Wrap Terrain / Walkability / Zone Name (keeps Craft Zone v2 intact!) ---
   getTerrainHeight = function (x, z) {
@@ -5328,8 +5516,8 @@ try {
   };
 
   getZoneName = function (x, z) {
-    if (riding) return "Summit Coaster 🎢 (" + Math.round(prevRideSpeed * 3.6) + " km/h)";
-    if (x >= PLAT_X1 - 1 && x <= PLAT_X2 + 1 && z >= PLAT_Z1 - 2 && z <= RAMP_Z2 + 1) return "Summit Coaster Station 🎢";
+    if (riding) return "Aman Coaster 🎢 (" + Math.round(prevRideSpeed * 3.6) + " km/h)";
+    if (x >= PLAT_X1 - 1 && x <= PLAT_X2 + 1 && z >= PLAT_Z1 - 2 && z <= RAMP_Z2 + 1) return "Aman Coaster Station 🎢";
     return _prevZone(x, z);
   };
 
@@ -5447,6 +5635,8 @@ try {
   // --- Wrap renderer.render: Seat Riders + Smooth 360° Coaster Cameras (executed AFTER main loop overwrites!) ---
   const _tmpPos = new T.Vector3(), _tmpLook = new T.Vector3(), _tmpUp = new T.Vector3();
   const _tmpOrb = new T.Vector3();
+  const _povDir = new T.Vector3(), _povUp = new T.Vector3(), _povEye = new T.Vector3(), _povT = new T.Vector3(), _povU = new T.Vector3(), _povR = new T.Vector3(), _povA = new T.Vector3(), fAhead = sampleFrame(0);
+  let povInit = false, lastRMs = 0; const baseNear = cam.near;
   renderer.render = function (sc, cm) {
     if (sc === scene && cm === cam) {
       // Seat partner in coaster car (visible even if local player is watching from Summit!)
@@ -5458,18 +5648,37 @@ try {
       }
       // Seat local player & drive coaster camera
       if (riding) {
+        const nowMs = performance.now(), dtr = Math.min(0.1, Math.max(0.001, (nowMs - (lastRMs || nowMs)) / 1000)); lastRMs = nowMs;
+        if (camMode !== 1) povInit = false;
+        const wantNear = camMode === 1 ? 0.05 : baseNear;
+        if (cm.near !== wantNear) { cm.near = wantNear; cm.updateProjectionMatrix(); }
         const sp = seatWorld(mySeat), cf0 = carFrames[0];
         me.position.copy(sp.p);
         me.quaternion.copy(sp.q);
         animAvatar(me, 0, curT, handsUp ? "rc_up" : "sit", 0.016, true);
         if (camMode === 1) {
-          // Front-Row Thrill POV (full upside-down inversion through vertical loop!)
+          // Realistic first-person POV: eye at rider head height, looks into the next curve, rolls with the track, rumble + head-look
           me.visible = false;
-          _tmpPos.copy(sp.p).addScaledVector(sp.cf.n, 1.48).addScaledVector(sp.cf.t, 0.42);
-          _tmpLook.copy(sp.p).addScaledVector(sp.cf.t, 14.0).addScaledVector(sp.cf.n, 0.95);
-          cm.position.copy(_tmpPos);
-          cm.up.copy(sp.cf.n);
-          cm.lookAt(_tmpLook);
+          const cf = sp.cf, tt = nowMs * 0.001;
+          const vib = Math.min(1, rc.v / 26) * (curT < boostUntil ? 1.6 : 1);
+          _povEye.copy(sp.p).addScaledVector(cf.n, 0.9).addScaledVector(cf.t, 0.18);
+          _povEye.addScaledVector(cf.n, Math.sin(tt * 53) * 0.0045 * vib).addScaledVector(cf.r, Math.sin(tt * 41 + 1.3) * 0.0035 * vib);
+          sampleFrame(rc.s - Math.min(CARS - 1, Math.floor(mySeat / 2)) * CAR_GAP + 8 + rc.v * 0.35, fAhead);
+          _povA.copy(fAhead.p).addScaledVector(fAhead.n, 0.9).sub(_povEye).normalize();
+          _povT.copy(cf.t).lerp(_povA, 0.55).normalize();
+          _povU.copy(cf.n).lerp(fAhead.n, 0.5).normalize();
+          const lat = fAhead.t.dot(cf.r) - cf.t.dot(cf.r);
+          _povU.applyAxisAngle(_povT, Math.max(-0.2, Math.min(0.2, lat * 0.9)));
+          if (!povInit) { _povDir.copy(_povT); _povUp.copy(_povU); povInit = true; }
+          else { const k = 1 - Math.exp(-dtr * 14); _povDir.lerp(_povT, k).normalize(); _povUp.lerp(_povU, k); _povUp.addScaledVector(_povDir, -_povUp.dot(_povDir)).normalize(); }
+          dragYaw = Math.max(-2.3, Math.min(2.3, dragYaw));
+          const dir = _tmpLook.copy(_povDir), up = _tmpUp.copy(_povUp);
+          dir.applyAxisAngle(up, dragYaw);
+          _povR.crossVectors(dir, up).normalize();
+          dir.applyAxisAngle(_povR, dragPitch); up.applyAxisAngle(_povR, dragPitch);
+          cm.position.copy(_povEye);
+          cm.up.copy(up);
+          cm.lookAt(_povEye.x + dir.x, _povEye.y + dir.y, _povEye.z + dir.z);
         } else if (camMode === 2) {
           // Free Orbit Cam around moving lead car
           me.visible = true;
@@ -5497,15 +5706,127 @@ try {
           cm.lookAt(_tmpLook);
         }
         // Dynamic speed FOV boost
-        const tgtFov = Math.min(82, 62 + Math.max(0, rc.v - 10) * 1.0);
+        const tgtFov = camMode === 1 ? Math.min(92, 72 + Math.max(0, rc.v - 8) * 0.9) : Math.min(82, 62 + Math.max(0, rc.v - 10) * 1.0);
         if (Math.abs(cm.fov - tgtFov) > 0.2) { cm.fov += (tgtFov - cm.fov) * 0.14; cm.updateProjectionMatrix(); }
       }
     }
     return _origRender.call(this, sc, cm);
   };
-} catch (err) { console.error("Summit Coaster add-on error:", err); }
+} catch (err) { console.error("Aman Coaster add-on error:", err); }
 })();
 
+</script>
+<!-- batcher -->
+<script>
+/* ===== Auto static batcher: merges meshes that never move (same material + 36 m cell) into a few draw calls.
+   Self-healing: if any merged mesh moves / hides / is removed, its chunk is dissolved and the originals come back. Add ?nobatch to the URL to disable. ===== */
+(function () {
+"use strict";
+try {
+  if (/[?&]nobatch/.test(location.search)) return;
+  const TST = window.__batchTest || {}, T = THREE, CELL = 36, STILL_MS = TST.ms || 2500, STILL_FR = TST.fr || 20, MAXV = 60000, HIDE_MASK = 1 << 7, FIRST_MERGE_MS = TST.first || 6000;
+  const defB = T.Object3D.prototype.onBeforeRender, defA = T.Object3D.prototype.onAfterRender;
+  const E = new Map(), chunks = new Set(); let L = [], fr = 0, lastScan = 0, lastPlan = 0;
+  const t00 = performance.now(), stats = { tracked: 0, merged: 0, chunks: 0, unmerged: 0 };
+  window.__batch = { stats, E, chunks, get L() { return L; } };
+
+  const rooted = o => { for (let p = o; p; p = p.parent) { if (!p.visible) return false; if (p === scene) return true; } return false; };
+  function eligible(o) {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || (o.userData && o.userData.noBatch)) return false;
+    const m = o.material, g = o.geometry;
+    if (!m || Array.isArray(m) || m.transparent || m.isShaderMaterial || m.isRawShaderMaterial) return false;
+    if (!g || !g.attributes || !g.attributes.position || (g.morphAttributes && Object.keys(g.morphAttributes).length)) return false;
+    if (o.frustumCulled === false || o.onBeforeRender !== defB || o.onAfterRender !== defA) return false;
+    if (g.attributes.position.count > 20000) return false;   // (geometry.groups are ignored for single-material meshes)
+    if (g.drawRange && (g.drawRange.start !== 0 || g.drawRange.count !== Infinity)) return false;
+    for (const n in g.attributes) { const a = g.attributes[n]; if (!a || a.itemSize > 4 || !a.getX) return false; }
+    return o.matrixWorld.determinant() >= 0;
+  }
+  function sync(en) { const o = en.o; en.w.set(o.matrixWorld.elements); en.pv = o.geometry.attributes.position.version; en.mat = o.material; en.geo = o.geometry; }
+  function track(o) {
+    const en = { o, w: new Float64Array(16), pv: 0, mat: null, geo: null, still: 0, t0: performance.now(), bad: false, dead: false, chunk: null, mask: 1 };
+    sync(en); E.set(o, en); L.push(en); stats.tracked++;
+  }
+  function changed(en) {
+    const o = en.o, e = o.matrixWorld.elements, w = en.w;
+    for (let i = 0; i < 16; i++) if (e[i] !== w[i]) return true;
+    return o.material !== en.mat || o.geometry !== en.geo || o.geometry.attributes.position.version !== en.pv || !rooted(o);
+  }
+  function scan() {
+    scene.traverse(o => { if (o.isMesh && !E.has(o) && eligible(o) && rooted(o)) track(o); });
+    for (const en of L) if (!en.chunk && !en.o.parent) en.dead = true;
+    if (L.some(e => e.dead)) { L = L.filter(e => { if (e.dead) E.delete(e.o); return !e.dead; }); }
+  }
+  function keyOf(en) {
+    const o = en.o, g = o.geometry; let sig = '';
+    for (const n in g.attributes) sig += n + g.attributes[n].itemSize + ',';
+    const c = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere), p = c.center.clone().applyMatrix4(o.matrixWorld);
+    return o.material.uuid + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + '|' + o.renderOrder + '|' + sig + (g.index ? 'I' : 'N') + '|' + Math.floor(p.x / CELL) + ',' + Math.floor(p.z / CELL);
+  }
+  function build(members) {
+    const g0 = members[0].o.geometry, names = Object.keys(g0.attributes), indexed = !!g0.index;
+    let vc = 0, ic = 0;
+    for (const en of members) { const g = en.o.geometry; vc += g.attributes.position.count; if (indexed) ic += g.index.count; }
+    const arr = {}; for (const n of names) arr[n] = new Float32Array(vc * g0.attributes[n].itemSize);
+    const idx = indexed ? new Uint32Array(ic) : null, v = new T.Vector3(), nm = new T.Matrix3(); let vo = 0, io = 0;
+    for (const en of members) {
+      const o = en.o, g = o.geometry, m = o.matrixWorld, cnt = g.attributes.position.count; nm.getNormalMatrix(m);
+      for (const n of names) {
+        const s = g.attributes[n], sz = s.itemSize, out = arr[n];
+        if (n === "position") for (let i = 0; i < cnt; i++) { v.fromBufferAttribute(s, i).applyMatrix4(m); const k = (vo + i) * 3; out[k] = v.x; out[k + 1] = v.y; out[k + 2] = v.z; }
+        else if (n === "normal") for (let i = 0; i < cnt; i++) { v.fromBufferAttribute(s, i).applyMatrix3(nm).normalize(); const k = (vo + i) * 3; out[k] = v.x; out[k + 1] = v.y; out[k + 2] = v.z; }
+        else for (let i = 0; i < cnt; i++) { const k = (vo + i) * sz; out[k] = s.getX(i); if (sz > 1) out[k + 1] = s.getY(i); if (sz > 2) out[k + 2] = s.getZ(i); if (sz > 3) out[k + 3] = s.getW(i); }
+      }
+      if (indexed) { const ix = g.index; for (let i = 0; i < ix.count; i++) idx[io + i] = ix.getX(i) + vo; io += ix.count; }
+      vo += cnt;
+    }
+    const geo = new T.BufferGeometry();
+    for (const n of names) geo.setAttribute(n, new T.Float32BufferAttribute(arr[n], g0.attributes[n].itemSize));
+    if (indexed) geo.setIndex(new T.Uint32BufferAttribute(idx, 1));
+    geo.computeBoundingSphere();
+    const o0 = members[0].o, mesh = new T.Mesh(geo, o0.material);
+    mesh.castShadow = o0.castShadow; mesh.receiveShadow = o0.receiveShadow; mesh.renderOrder = o0.renderOrder; mesh.matrixAutoUpdate = false; mesh.name = "__batch"; mesh.userData.noBatch = true;
+    scene.add(mesh);
+    const ch = { mesh, members }; chunks.add(ch);
+    for (const en of members) { en.chunk = ch; en.mask = en.o.layers.mask; en.o.layers.mask = HIDE_MASK; }
+    stats.chunks = chunks.size; stats.merged += members.length;
+  }
+  function unmerge(ch, culprit) {
+    scene.remove(ch.mesh); ch.mesh.geometry.dispose(); chunks.delete(ch); stats.unmerged++; stats.chunks = chunks.size; stats.merged -= ch.members.length;
+    const now = performance.now();
+    for (const en of ch.members) { en.o.layers.mask = en.mask; en.chunk = null; en.still = 0; en.t0 = now; sync(en); }
+    if (culprit) culprit.bad = true;
+  }
+  function plan(now) {
+    const groups = new Map();
+    for (const en of L) {
+      if (en.chunk || en.bad || en.dead || en.still < STILL_FR || now - en.t0 < STILL_MS) continue;
+      const k = keyOf(en); let a = groups.get(k); if (!a) groups.set(k, a = []); a.push(en);
+    }
+    let built = 0;
+    for (const a of groups.values()) {
+      if (a.length < 3) continue;
+      let cur = [], vc = 0;
+      for (const en of a) { const c = en.o.geometry.attributes.position.count; if (vc + c > MAXV && cur.length) { if (cur.length >= 2) build(cur); built++; cur = []; vc = 0; } cur.push(en); vc += c; }
+      if (cur.length >= 2) { build(cur); built++; }
+      if (built >= 2) break;            // at most 2 chunk builds per tick keeps frames smooth
+    }
+  }
+  spotAnim.push(function batchStep() {
+    fr++; const now = performance.now();
+    if (now - t00 > 1500 && now - lastScan > 3000) { lastScan = now; scan(); }
+    // merged members: checked every frame so nothing ever looks frozen
+    for (const ch of chunks) for (const en of ch.members) if (changed(en)) { unmerge(ch, en); break; }
+    // candidates: checked every 2nd frame
+    const ph = fr & 1;
+    for (let i = ph; i < L.length; i += 2) {
+      const en = L[i]; if (en.chunk || en.bad) continue;
+      if (changed(en)) { sync(en); en.still = 0; en.t0 = now; } else en.still += 2;
+    }
+    if (now - t00 > FIRST_MERGE_MS && now - lastPlan > 400) { lastPlan = now; plan(now); }
+  });
+} catch (err) { console.error("static batcher disabled:", err); }
+})();
 </script>
 </body>
 </html>

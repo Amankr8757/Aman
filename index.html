@@ -1875,6 +1875,7 @@ function buildPaths() {
     if (x > HX1 - 1.5 && x < HX2 + 1.5 && z > HZ1 - 1.5 && z < HZ2 + 1.5) ok = false;
     if (x > 24.5 && x < 67.5 && z > -29.5 && z < 5.5) ok = false;   // Love Park: its own lawn, plaza and tile paths
     if (Math.hypot(x - ARX, z - ARZ) < ARR + 4) ok = false;
+    if (Math.hypot(x - CINX, z - (CINZ - 3)) < 16) ok = false; // cinema maidan me road nahi
     okL[ix(i, j)] = ok ? 1 : 0;
     if (ok) { const CL = 1.6;   // road is ~2.7 wide: keep trunks, rocks and fence pieces off it
       for (const o of obst) { const dx = x - o.x, dz = z - o.z, rr = o.r + CL; if (dx * dx + dz * dz < rr * rr) { ok = false; break; } }
@@ -1924,7 +1925,7 @@ function buildPaths() {
     }
     for (let it = 0; it < 8; it++) for (let k = 1; k < pts.length - 1; k++) { // grid wale zig-zag seedhe karo
       const x = (pts[k - 1].x + 2 * pts[k].x + pts[k + 1].x) / 4, z = (pts[k - 1].z + 2 * pts[k].z + pts[k + 1].z) / 4;
-      if (isWalkable(x, z) && Math.hypot(x - ARX, z - ARZ) > ARR + 3) pts[k] = { x, z };
+      if (isWalkable(x, z) && Math.hypot(x - ARX, z - ARZ) > ARR + 3 && Math.hypot(x - CINX, z - (CINZ - 3)) > 15) pts[k] = { x, z };
     }
     for (let it = 0; it < 3 && pts.length > 2; it++) { const np = [pts[0]]; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1]; np.push({ x: a.x * 0.75 + b.x * 0.25, z: a.z * 0.75 + b.z * 0.25 }, { x: a.x * 0.25 + b.x * 0.75, z: a.z * 0.25 + b.z * 0.75 }); } np.push(pts[pts.length - 1]); pts = np; }
     if (pts.length > 1) PATHS.push(pts); tg.done = true;

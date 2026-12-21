@@ -236,8 +236,8 @@ const T = THREE;
 const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || innerWidth < 800;
 
 // --- Scene Setup ---
-const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const renderer = new T.WebGLRenderer({ antialias: !isMobile, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1 : 1.5));
 document.body.prepend(renderer.domElement);
 const dom = renderer.domElement;
 
@@ -429,7 +429,7 @@ const waterMesh = new T.Mesh(waterGeo, waterMat); waterMesh.position.set(LAKE_X,
 // --- Instanced 3D Grass: curved tapered blade tufts, even meadow spread, wind sway, chunked + culled ---
 const grassTime = { value: 0 }, grassChunks = [];
 // Distance settings (metres): badha/ghata sakte ho
-const GRASS_SHOW = isMobile ? 45 : 60, GRASS_ANIM = isMobile ? 20 : 28;
+const GRASS_SHOW = isMobile ? 32 : 60, GRASS_ANIM = isMobile ? 14 : 28;
 const grassCam = { value: new T.Vector2() }, grassCull = { value: 1 };
 const photoFull = () => shotReq || curT < selfieUntil; // photo mode: sab kuch full
 function grassTuftGeo() {
@@ -450,7 +450,7 @@ function grassTuftGeo() {
   return g;
 }
 function buildGrass() {
-  const tpl = grassTuftGeo(), total = isMobile ? 4600 : 15000, CELL = 36, R0 = MAP_R, step = isMobile ? 1.7 : 1.1, rnd = Math.random;
+  const tpl = grassTuftGeo(), total = isMobile ? 2600 : 15000, CELL = 36, R0 = MAP_R, step = isMobile ? 1.7 : 1.1, rnd = Math.random;
   const spots = SPOTS.map(s => ({ x: s.x, z: s.z, r: Math.max(1.8, (s.r || 3) * 0.6) })).concat([{ x: 46, z: -12, r: 16.5 }, { x: BZ.x, z: BZ.z, r: 17 }, { x: cart.x, z: cart.z, r: 3 }, { x: PHX, z: PHZ, r: 4 }, { x: balloon.x, z: balloon.z, r: 3.5 }, { x: CINX, z: CINZ - 5, r: 10.5 }].concat(window.__ARENA ? [{ x: window.__ARENA.x, z: window.__ARENA.z, r: window.__ARENA.r + 3 }] : []));
   const hash = new Map(), hk = (cx, cz) => cx * 1000 + cz;
   for (const pts of PATHS) for (const p of pts) { const k = hk(Math.floor(p.x / 2), Math.floor(p.z / 2)); let a = hash.get(k); if (!a) hash.set(k, a = []); a.push(p); }
@@ -2749,10 +2749,12 @@ const endJoy = e => {
 joyEl.addEventListener("pointerup", endJoy); joyEl.addEventListener("pointercancel", endJoy);
 
 dom.addEventListener("pointerdown", e => { dom.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+const TOUCH_SPEED = 1.7; // 1 = purana, bada number = aur tez
 dom.addEventListener("pointermove", e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
-  player.yaw -= (e.clientX - p.x) * 0.005;
-  player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch - (e.clientY - p.y) * 0.004));
+  const boost = e.pointerType === "touch" ? TOUCH_SPEED : 1; // phone par camera tez ghume
+  player.yaw -= (e.clientX - p.x) * 0.005 * boost;
+  player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch - (e.clientY - p.y) * 0.004 * boost));
   p.x = e.clientX; p.y = e.clientY;
 });
 dom.addEventListener("pointerup", e => ptrs.delete(e.pointerId));
@@ -2779,15 +2781,25 @@ addEventListener("resize", resize); resize();
   inst(new T.IcosahedronGeometry(0.17, 0), fl, (d, c, p) => { d.position.set(p.x, p.h + 0.47 * p.s, p.z); d.scale.set(p.s, p.s * 0.7, p.s); c.set(tones[(p.v * tones.length) | 0]); });
 }
 buildGrass();
+if (isMobile) { // phone: instanced objects aur zameen ke liye saste material
+  const done = new Map();
+  scene.traverse(o => {
+    const m = o.material;
+    if (!(o.isInstancedMesh || o === terrainMesh) || !m || !m.isMeshStandardMaterial || m.transparent || m.emissive.getHex()) return;
+    let n = done.get(m);
+    if (!n) done.set(m, n = new T.MeshPhongMaterial({ color: m.color, map: m.map, vertexColors: m.vertexColors, flatShading: m.flatShading, side: m.side, shininess: 0, specular: 0x000000 }));
+    o.material = n;
+  });
+}
 { const noSh = new Set([skyDome, groundPlane, waterMesh]);
   scene.traverse(o => { if (o.isMesh && !noSh.has(o) && !o.material.transparent) { o.castShadow = o.castShadow || (o !== terrainMesh && !o.userData.noCast); if (o === terrainMesh || o.userData.noCast) o.castShadow = false; o.receiveShadow = true; } }); }
 
 // --- Adaptive quality: keeps 45+ fps by tuning resolution ---
-let prNow = Math.min(devicePixelRatio, 1.5), prMax = Math.min(devicePixelRatio, isMobile ? 2 : 1.5), aFrames = 0, aAcc = 0, aGood = 0, shadowTick = 0;
+let prNow = Math.min(devicePixelRatio, isMobile ? 1 : 1.5), prMax = Math.min(devicePixelRatio, isMobile ? 1.2 : 1.5), aFrames = 0, aAcc = 0, aGood = 0, shadowTick = 0;
 function adaptRes(rdt) {
   if (qMode !== "auto" || rdt > 0.25) return; aAcc += rdt; aFrames++; if (aFrames < 40) return;
   const fps = aFrames / aAcc; aFrames = 0; aAcc = 0;
-  const prFloor = Math.min(devicePixelRatio, 1);
+  const prFloor = Math.min(devicePixelRatio, isMobile ? 0.6 : 1);
   if (fps < 46 && prNow > prFloor) { prNow = Math.max(prFloor, prNow - 0.15); prMax = Math.min(prMax, prNow + 0.15); aGood = 0; renderer.setPixelRatio(prNow); resize(); }
   else if (fps > 57 && prNow < prMax) { if (++aGood >= 5) { prNow = Math.min(prMax, prNow + 0.1); aGood = 0; renderer.setPixelRatio(prNow); resize(); } }
   else aGood = 0;
@@ -2801,9 +2813,9 @@ const fpsEl = document.createElement("div"); fpsEl.style.cssText = "position:fix
 let gpuName = ""; try { const gl = renderer.getContext(), ext = gl.getExtension("WEBGL_debug_renderer_info"); gpuName = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ""; } catch (e) {}
 { let fa = 0, ft = 0; spotAnim.push(t => { fa++; if (t - ft > 0.5) { if (opt.fps) fpsEl.textContent = Math.round(fa / (t - ft)) + " FPS | shadow 1/" + shEvery + " | PR " + prNow.toFixed(2) + " | " + gpuName.replace(/ANGLE \(|\)$/g, "").slice(0, 60); fa = 0; ft = t; } }); }
 function applyQuality() {
-  const q = qMode === "auto" ? (isMobile ? PRESETS.medium : PRESETS.high) : PRESETS[qMode];
+  const q = qMode === "auto" ? (isMobile ? { pr: 1, sh: 0, fog: 110, den: 0.55 } : PRESETS.high) : PRESETS[qMode];
   if (qMode !== "auto") { prNow = Math.min(devicePixelRatio, q.pr); prMax = prNow; renderer.setPixelRatio(prNow); resize(); }
-  else prMax = Math.min(devicePixelRatio, isMobile ? 2 : 1.5);
+  else prMax = Math.min(devicePixelRatio, isMobile ? 1.2 : 1.5);
   const shOn = opt.shadows && q.sh > 0; sun.castShadow = shOn;
   if (shOn) { const sz = Math.min(q.sh, isMobile ? 2048 : 4096); if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
   scene.fog.far = q.fog;
@@ -6090,6 +6102,7 @@ try {
   }
   // Area tabhi "chhupa" maana jayega jab beech + dono kinare teeno block ho
   window.__hidden = (x, y, z, half) => {
+    if (isMobile) return false;
     const dx = x - cam.position.x, dz = z - cam.position.z, l = Math.hypot(dx, dz) || 1, sx = -dz / l * half, sz = dx / l * half;
     return blocked(x, y, z) && blocked(x + sx, y, z + sz) && blocked(x - sx, y, z - sz);
   };

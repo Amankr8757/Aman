@@ -2860,6 +2860,7 @@ function shadowGov(rdt) {
   else if (shEvery === 3 && f > 75) shEvery = 2;
   else if (shEvery === 2 && f > 110) shEvery = 1;
 }
+let mobileWaterFrame = 0;
 function loop(now) {
   const rawDt = (now - last) / 1000, dt = Math.min(0.05, rawDt); last = now; adaptRes(rawDt); shadowGov(rawDt); const t = now / 1000;
   if (!isMobile || (++mobileWaterFrame % 3) === 0) {

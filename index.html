@@ -588,13 +588,13 @@ const cam = new T.PerspectiveCamera(62, 1, 0.1, 420);
 cam.rotation.order = "YXZ";
 scene.add(cam);
 
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = isMobile ? T.PCFShadowMap : T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 const hemi = new T.HemisphereLight(0xbfe0ff, 0x6a9a4a, 0.58);
 const sun = new T.DirectionalLight(0xfff1d0, 0.8);
 sun.position.set(-30, 48, -25);
 sun.castShadow = true; sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: isMobile ? -28 : -34, right: isMobile ? 28 : 34, top: isMobile ? 28 : 34, bottom: isMobile ? -28 : -34, near: 1, far: 150 });
-sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.04;
+sun.shadow.radius = isMobile ? 3 : 5; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.04;
 scene.add(hemi, sun, sun.target);
 
 scene.background = new T.Color(0xb5daf0);
@@ -757,6 +757,21 @@ for (let f = 0; f < tpA.count; f += 3) {
 tg.setAttribute("color", new T.BufferAttribute(tcA, 3));
 const terrainMesh = new T.Mesh(tg, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 }));
 scene.add(terrainMesh);
+{ // low-poly ghaas texture (tileable), vertex colours ke upar multiply hota hai
+  const tex = mkTex(512, (ctx, S) => {
+    const N = 10, c = S / N, R = mulberry(77), J = [];
+    for (let i = 0; i < N * N; i++) J.push([(R() - 0.5) * c * 0.7, (R() - 0.5) * c * 0.7]);
+    const pt = (i, j) => { const q = J[((j + N) % N) * N + (i + N) % N]; return [i * c + q[0], j * c + q[1]]; };
+    const tri = (a, b, d) => { const l = 76 + R() * 22; ctx.fillStyle = ctx.strokeStyle = `hsl(${70 + R() * 40},35%,${l}%)`; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...d); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+    for (let i = -1; i <= N; i++) for (let j = -1; j <= N; j++) { const s0 = R; const a = pt(i, j), b = pt(i + 1, j), d = pt(i + 1, j + 1), e = pt(i, j + 1); tri(a, b, d); tri(a, d, e); }
+    for (let k = 0; k < 420; k++) { const x = 12 + R() * (S - 24), y = 12 + R() * (S - 24), h = 6 + R() * 8; ctx.fillStyle = `hsl(${85 + R() * 30},40%,${58 + R() * 34}%)`; ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x - 1, y - h); ctx.lineTo(x + 1, y - 2); ctx.lineTo(x + 5, y - h * 0.8); ctx.lineTo(x + 4, y); ctx.fill(); }
+  }, 1);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.anisotropy = 8;
+  const uv = new Float32Array(tpA.count * 2);
+  for (let i = 0; i < tpA.count; i++) { uv[i * 2] = tpA.getX(i) / 14; uv[i * 2 + 1] = tpA.getZ(i) / 14; }
+  tg.setAttribute("uv", new T.BufferAttribute(uv, 2));
+  terrainMesh.material.map = tex;
+}
 
 // Animated Crystal Lake
 const waterGeo = new T.RingGeometry(0.01, 1, 96, 14); waterGeo.rotateX(-Math.PI / 2);
@@ -3142,6 +3157,10 @@ if (isMobile) { // phone: instanced objects aur zameen ke liye saste material
   scene.traverse(o => { if (o.isMesh && !noSh.has(o) && !o.material.transparent) { o.castShadow = o.castShadow || (o !== terrainMesh && !o.userData.noCast); if (o === terrainMesh || o.userData.noCast) o.castShadow = false; o.receiveShadow = true; } }); }
 
 tileTerrain();
+spotAnim.push(() => {
+  const on = qMode === "ultra" || (qMode === "auto" && !isMobile);
+  for (const av of [me, partner]) if (av.userData.ps !== on) { av.userData.ps = on; av.traverse(o => { if (o.isMesh) { o.castShadow = on; o.userData.noBatch = true; } }); renderer.shadowMap.needsUpdate = true; }
+});
 
 // --- Adaptive quality: keeps 45+ fps by tuning resolution ---
 let prNow = Math.min(devicePixelRatio, isMobile ? 1 : 1.5), prMax = Math.min(devicePixelRatio, isMobile ? 1.2 : 1.5), aFrames = 0, aAcc = 0, aGood = 0, shadowTick = 0;
@@ -3158,7 +3177,7 @@ function adaptRes(rdt) {
 let qMode = "auto"; const opt = { fps: false, shadows: true, petals: false };
 try { Object.assign(opt, JSON.parse(localStorage.getItem("vj_opt") || "{}")); qMode = localStorage.getItem("vj_q") || "auto"; } catch (e) {}
 opt.petals = false;
-const PRESETS = { low: { pr: 0.8, sh: 0, fog: 120, den: 0.4 }, medium: { pr: 1.0, sh: 1024, fog: 170, den: 0.7 }, high: { pr: 1.5, sh: 2048, fog: 230, den: 1 }, ultra: { pr: 2.2, sh: 4096, fog: 280, den: 1 } };
+const PRESETS = { low: { pr: 0.8, sh: 0, fog: 120, den: 0.4 }, medium: { pr: 1.0, sh: 1024, fog: 170, den: 0.7 }, high: { pr: 1.5, sh: 2048, fog: 230, den: 1 }, ultra: { pr: 2.2, sh: 2048, fog: 280, den: 1 } };
 const fpsEl = document.createElement("div"); fpsEl.style.cssText = "position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top,0px));background:rgba(0,0,0,.55);color:#9f9;font:12px monospace;padding:3px 7px;border-radius:8px;z-index:12;display:none"; document.body.appendChild(fpsEl);
 let gpuName = ""; try { const gl = renderer.getContext(), ext = gl.getExtension("WEBGL_debug_renderer_info"); gpuName = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ""; } catch (e) {}
 { let fa = 0, ft = 0; spotAnim.push(t => { fa++; if (t - ft > 0.5) { if (opt.fps) fpsEl.textContent = Math.round(fa / (t - ft)) + " FPS | shadow 1/" + shEvery + " | PR " + prNow.toFixed(2) + " | " + gpuName.replace(/ANGLE \(|\)$/g, "").slice(0, 60); fa = 0; ft = t; } }); }
@@ -5953,6 +5972,26 @@ try {
   const dm = new T.Object3D(), cc = new T.Color();
   blobs.forEach((b, i) => { dm.position.set(b.x, b.y, b.z); dm.rotation.set(rj() * 3, rj() * 3, rj() * 3); dm.scale.set(b.r, b.r * 0.82, b.r); dm.updateMatrix(); bm.setMatrixAt(i, dm.matrix); bm.setColorAt(i, cc.set(b.c)); });
   bm.castShadow = true; bm.receiveShadow = true; bm.frustumCulled = false; grp.add(bm);
+  { // details: phool, latakti blossom ladiyan, kaai aur mushroom
+    const o = new T.Object3D(), k = new T.Color();
+    const many = (geo, mat, n, fn) => { const m = new T.InstancedMesh(geo, mat, n); for (let i = 0; i < n; i++) { o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); k.set(0xffffff); fn(i); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, k); } m.frustumCulled = false; m.receiveShadow = true; grp.add(m); };
+    const lit = () => new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide });
+    const out = new T.Vector3(), face = new T.Vector3(0, 0, 1);
+    many(new T.CircleGeometry(1, 5), lit(), isMobile ? 350 : 1100, i => {
+      const b = blobs[i % blobs.length]; out.set(rj() - 0.5, rj() - 0.4, rj() - 0.5).normalize();
+      o.position.set(b.x, b.y, b.z).addScaledVector(out, b.r * 0.93); o.quaternion.setFromUnitVectors(face, out); o.scale.setScalar(0.14 + rj() * 0.13);
+      k.set([0xffffff, 0xffe3ef, 0xff86b8, 0xffc2da][i % 4]);
+    });
+    const S = isMobile ? 20 : 44, L = 7;
+    many(new T.IcosahedronGeometry(1, 0), lit(), S * L, i => {
+      const t = tips[((i / L) | 0) % tips.length], s = (i / L) | 0, d = i % L;
+      o.position.set(t.x + Math.sin(s * 2.4) * 1.3, t.y - 0.3 - d * 0.32, t.z + Math.cos(s * 2.4) * 1.3); o.scale.setScalar(0.2 - d * 0.02);
+      k.set(d % 2 ? 0xff9fc6 : 0xffd3e6);
+    });
+    const soft = () => new T.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 1 });
+    many(new T.IcosahedronGeometry(1, 0), soft(), 40, i => { const a = rj() * TAU, d = 0.9 + rj() * 1.6; o.position.set(Math.cos(a) * d, 0.1, Math.sin(a) * d); o.scale.set(0.25 + rj() * 0.3, 0.12, 0.25 + rj() * 0.3); k.set(i % 2 ? 0x6fae45 : 0x8cc455); });
+    many(new T.ConeGeometry(1, 0.8, 7), soft(), 24, i => { const a = (i % 8) / 8 * TAU + rj() * 0.3, d = 1.5 + rj() * 0.6; o.position.set(Math.cos(a) * d, 0.3, Math.sin(a) * d); o.scale.setScalar(0.11 + rj() * 0.1); k.set(i % 3 ? 0xf3e2c4 : 0xd9534f); });
+  }
 
   // hanging paper lanterns (glow, look lovely under the blossoms)
   const lanM = [0xff6f91, 0xffc15e, 0xffffff, 0xff9ecb].map(c => new T.MeshBasicMaterial({ color: c })), lanG = new T.SphereGeometry(0.28, 8, 6);

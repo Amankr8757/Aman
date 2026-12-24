@@ -6026,5 +6026,27 @@ try {
 })();
 </script>
 
+<script>
+/* Multi-touch fix: joystick dabaye rakhte hue doosri ungli ka tap bhi button click kare.
+   (Browser sirf pehli ungli ke liye "click" bhejta hai.) */
+(function () {
+  const taps = new Map();
+  addEventListener("pointerdown", e => {
+    if (e.pointerType !== "touch" || e.isPrimary) return;
+    const el = e.target.closest && e.target.closest("button,label,input[type=checkbox]");
+    if (el) taps.set(e.pointerId, { el, x: e.clientX, y: e.clientY });
+  }, true);
+  addEventListener("pointerup", e => {
+    const t = taps.get(e.pointerId); if (!t) return; taps.delete(e.pointerId);
+    if (t.el.disabled || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 30) return;
+    t.el.click(); t.el.__tapAt = performance.now();
+  }, true);
+  addEventListener("pointercancel", e => taps.delete(e.pointerId), true);
+  addEventListener("click", e => { // agar browser khud bhi click bheje to double na ho
+    const el = e.target.closest && e.target.closest("button,label,input");
+    if (e.isTrusted && el && performance.now() - (el.__tapAt || -1e9) < 450) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+})();
+</script>
 </body>
 </html>
